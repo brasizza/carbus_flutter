@@ -1,0 +1,71 @@
+group = "br.com.brasizza.carbus_flutter"
+version = "0.1.0"
+
+// jconfig-carbus version. Override in the app's android/gradle.properties with
+// carbus.version=x.y.z when a new release comes out.
+def carbusVersion = rootProject.findProperty("carbus.version") ?: "0.2.0"
+
+buildscript {
+    ext.kotlin_version = "2.3.20"
+    repositories {
+        google()
+        mavenCentral()
+    }
+
+    dependencies {
+        classpath("com.android.tools.build:gradle:8.11.1")
+        classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:$kotlin_version")
+    }
+}
+
+rootProject.allprojects {
+    repositories {
+        google()
+        mavenCentral()
+        // jconfig-carbus published with ./gradlew publishToMavenLocal (while the repository is private)
+        mavenLocal {
+            content { includeGroup("com.github.filpgame.jconfig-carbus") }
+        }
+        // ...or served by JitPack once it is public
+        maven {
+            url = "https://jitpack.io"
+            content { includeGroupByRegex("com\\.github\\..*") }
+        }
+    }
+}
+
+apply plugin: "com.android.library"
+apply plugin: "kotlin-android"
+
+android {
+    namespace = "br.com.brasizza.carbus_flutter"
+
+    compileSdk = 36
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    sourceSets {
+        main.java.srcDirs += "src/main/kotlin"
+        test.java.srcDirs += "src/test/kotlin"
+    }
+
+    defaultConfig {
+        // jconfig-carbus requires API 27
+        minSdk = 27
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
+    }
+}
+
+dependencies {
+    // carbus brings vdbus-client (the head unit's client classes) and its R8 rules.
+    // It must be packaged in the APK: implementation, never compileOnly.
+    implementation("com.github.filpgame.jconfig-carbus:carbus:$carbusVersion")
+}

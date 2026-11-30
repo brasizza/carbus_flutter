@@ -1,0 +1,12 @@
+carbus_flutter
+Copyright 2026 Marcus Brasizza
+
+This product depends on jconfig-carbus (https://github.com/filpgame/jconfig-carbus),
+Copyright 2026 Felipe Rodrigues, licensed under the Apache License, Version 2.0.
+The item ids, decoders and the mock car used by this plugin come from that library;
+this plugin only bridges them to Flutter. jconfig-carbus is not bundled in this
+repository: it is resolved as a Maven dependency at build time.
+
+This product is not affiliated with, endorsed by or supported by Desay SV, Chery,
+Jaecoo or Omoda. "Desay SV", "Chery", "Jaecoo" and "Omoda" are trademarks of their
+respective owners and are used only to identify the hardware this plugin talks to.
