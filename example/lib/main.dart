@@ -50,11 +50,11 @@ class _TelemetryPageState extends State<TelemetryPage> {
       final status = await Carbus.initialize(debugLogging: true);
       if (!mounted) return;
       setState(() => _status = status);
-      _subscription = Carbus.telemetry(interval: const Duration(milliseconds: 250))
-          .listen(
-        (t) => setState(() => _telemetry = t),
-        onError: (Object e) => setState(() => _error = e),
-      );
+      _subscription =
+          Carbus.telemetry(interval: const Duration(milliseconds: 250)).listen(
+            (t) => setState(() => _telemetry = t),
+            onError: (Object e) => setState(() => _error = e),
+          );
     } catch (e) {
       if (mounted) setState(() => _error = e);
     }
@@ -80,13 +80,21 @@ class _TelemetryPageState extends State<TelemetryPage> {
               _Header(status: _status),
               const SizedBox(height: 16),
               if (_error != null)
-                Text('Erro: $_error', style: const TextStyle(color: Colors.redAccent)),
+                Text(
+                  'Erro: $_error',
+                  style: const TextStyle(color: Colors.redAccent),
+                ),
               if (t == null && _error == null)
-                const Expanded(child: Center(child: CircularProgressIndicator())),
+                const Expanded(
+                  child: Center(child: CircularProgressIndicator()),
+                ),
               if (t != null) Expanded(child: _Dashboard(t: t)),
               if (t != null && t.isMock) ...[
                 const SizedBox(height: 12),
-                _MockControls(simulator: _simulator, onChanged: () => setState(() {})),
+                _MockControls(
+                  simulator: _simulator,
+                  onChanged: () => setState(() {}),
+                ),
               ],
             ],
           ),
@@ -132,7 +140,10 @@ class _Header extends StatelessWidget {
             borderRadius: BorderRadius.circular(20),
             border: Border.all(color: color.withValues(alpha: 0.6)),
           ),
-          child: Text(label, style: TextStyle(color: color, fontWeight: FontWeight.w600)),
+          child: Text(
+            label,
+            style: TextStyle(color: color, fontWeight: FontWeight.w600),
+          ),
         ),
       ],
     );
@@ -147,65 +158,93 @@ class _Dashboard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cards = [
-      _InfoCard(icon: Icons.route_rounded, title: 'Autonomia', rows: {
-        'Total': _km(t.totalRangeKm),
-        'Combustível': _km(t.fuelRangeKm),
-        'Elétrica': _km(t.electricRangeKm),
-        'Tanque': t.fuelPercent == null ? '–' : '${t.fuelPercent}%',
-      }),
-      _InfoCard(icon: Icons.ac_unit_rounded, title: 'Clima', rows: {
-        'Motorista': t.cabinTempLabel,
-        'Passageiro': t.passengerTempLabel,
-        'Externa': t.outsideTempC == null ? '–' : '${t.outsideTempC}°',
-        'Ventilação': t.climateOn == false ? 'desligado' : '${t.fanLevel ?? '–'}',
-      }),
-      _InfoCard(icon: Icons.bolt_rounded, title: 'Energia', rows: {
-        'Modo': t.driveMode.label,
-        'Regeneração': t.regenLevel?.label ?? '–',
-        'Fluxo': t.energyFlowMode?.toString() ?? '–',
-        'Saúde bateria': t.batteryHealth == null ? '–' : '${t.batteryHealth}%',
-      }),
-      _InfoCard(icon: Icons.info_outline_rounded, title: 'Carro', rows: {
-        'Ignição': t.isPowerOn ? 'ligada' : 'desligada',
-        'Freio de mão': switch (t.handbrakeApplied) {
-          true => 'puxado',
-          false => 'solto',
-          null => '–',
+      _InfoCard(
+        icon: Icons.route_rounded,
+        title: 'Autonomia',
+        rows: {
+          'Total': _km(t.totalRangeKm),
+          'Combustível': _km(t.fuelRangeKm),
+          'Elétrica': _km(t.electricRangeKm),
+          'Tanque': t.fuelPercent == null ? '–' : '${t.fuelPercent}%',
         },
-        'Hodômetro': t.odometerKm == null ? '–' : '${t.odometerKm!.round()} km',
-      }),
+      ),
+      _InfoCard(
+        icon: Icons.ac_unit_rounded,
+        title: 'Clima',
+        rows: {
+          'Motorista': t.cabinTempLabel,
+          'Passageiro': t.passengerTempLabel,
+          'Externa': t.outsideTempC == null ? '–' : '${t.outsideTempC}°',
+          'Ventilação': t.climateOn == false
+              ? 'desligado'
+              : '${t.fanLevel ?? '–'}',
+        },
+      ),
+      _InfoCard(
+        icon: Icons.bolt_rounded,
+        title: 'Energia',
+        rows: {
+          'Modo': t.driveMode.label,
+          'Regeneração': t.regenLevel?.label ?? '–',
+          'Fluxo': t.energyFlowMode?.toString() ?? '–',
+          'Saúde bateria': t.batteryHealth == null
+              ? '–'
+              : '${t.batteryHealth}%',
+        },
+      ),
+      _InfoCard(
+        icon: Icons.info_outline_rounded,
+        title: 'Carro',
+        rows: {
+          'Ignição': t.isPowerOn ? 'ligada' : 'desligada',
+          'Freio de mão': switch (t.handbrakeApplied) {
+            true => 'puxado',
+            false => 'solto',
+            null => '–',
+          },
+          'Hodômetro': t.odometerKm == null
+              ? '–'
+              : '${t.odometerKm!.round()} km',
+        },
+      ),
     ];
 
-    return LayoutBuilder(builder: (context, constraints) {
-      final wide = constraints.maxWidth > 800;
-      final hero = Row(
-        children: [
-          Expanded(child: _SpeedPanel(t: t)),
-          const SizedBox(width: 16),
-          _BatteryRing(soc: t.batterySoc, electricRangeKm: t.electricRangeKm),
-        ],
-      );
-      final grid = GridView(
-        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: wide ? 2 : 1,
-          mainAxisExtent: 164,
-          mainAxisSpacing: 12,
-          crossAxisSpacing: 12,
-        ),
-        children: cards,
-      );
-      return wide
-          ? Row(children: [
-              Expanded(flex: 5, child: hero),
-              const SizedBox(width: 20),
-              Expanded(flex: 6, child: grid),
-            ])
-          : Column(children: [
-              SizedBox(height: 220, child: hero),
-              const SizedBox(height: 16),
-              Expanded(child: grid),
-            ]);
-    });
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final wide = constraints.maxWidth > 800;
+        final hero = Row(
+          children: [
+            Expanded(child: _SpeedPanel(t: t)),
+            const SizedBox(width: 16),
+            _BatteryRing(soc: t.batterySoc, electricRangeKm: t.electricRangeKm),
+          ],
+        );
+        final grid = GridView(
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: wide ? 2 : 1,
+            mainAxisExtent: 164,
+            mainAxisSpacing: 12,
+            crossAxisSpacing: 12,
+          ),
+          children: cards,
+        );
+        return wide
+            ? Row(
+                children: [
+                  Expanded(flex: 5, child: hero),
+                  const SizedBox(width: 20),
+                  Expanded(flex: 6, child: grid),
+                ],
+              )
+            : Column(
+                children: [
+                  SizedBox(height: 220, child: hero),
+                  const SizedBox(height: 16),
+                  Expanded(child: grid),
+                ],
+              );
+      },
+    );
   }
 
   static String _km(int? km) => km == null ? '–' : '$km km';
@@ -227,35 +266,47 @@ class _SpeedPanel extends StatelessWidget {
           duration: const Duration(milliseconds: 300),
           builder: (context, value, _) => Text(
             value.round().toString(),
-            style: const TextStyle(fontSize: 96, fontWeight: FontWeight.w200, height: 1),
+            style: const TextStyle(
+              fontSize: 96,
+              fontWeight: FontWeight.w200,
+              height: 1,
+            ),
           ),
         ),
-        Text('km/h', style: TextStyle(color: Colors.white.withValues(alpha: 0.5))),
+        Text(
+          'km/h',
+          style: TextStyle(color: Colors.white.withValues(alpha: 0.5)),
+        ),
         const SizedBox(height: 20),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            for (final gear in [Gear.p, Gear.r, Gear.n, Gear.d])
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                margin: const EdgeInsets.symmetric(horizontal: 6),
-                width: 44,
-                height: 44,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: gear == t.gear ? accent : Colors.white.withValues(alpha: 0.06),
-                ),
-                child: Text(
-                  gear.label,
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: gear == t.gear ? Colors.black : Colors.white54,
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final gear in [Gear.p, Gear.r, Gear.n, Gear.d])
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  margin: const EdgeInsets.symmetric(horizontal: 6),
+                  width: 44,
+                  height: 44,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: gear == t.gear
+                        ? accent
+                        : Colors.white.withValues(alpha: 0.06),
+                  ),
+                  child: Text(
+                    gear.label,
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: gear == t.gear ? Colors.black : Colors.white54,
+                    ),
                   ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       ],
     );
@@ -284,10 +335,19 @@ class _BatteryRing extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(soc == null ? '–' : '$soc%',
-                    style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w600)),
-                Text(electricRangeKm == null ? 'bateria' : '$electricRangeKm km EV',
-                    style: TextStyle(color: Colors.white.withValues(alpha: 0.6))),
+                Text(
+                  soc == null ? '–' : '$soc%',
+                  style: const TextStyle(
+                    fontSize: 34,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                Text(
+                  electricRangeKm == null
+                      ? 'bateria'
+                      : '$electricRangeKm km EV',
+                  style: TextStyle(color: Colors.white.withValues(alpha: 0.6)),
+                ),
               ],
             ),
           ),
@@ -320,15 +380,26 @@ class _RingPainter extends CustomPainter {
         colors: [color.withValues(alpha: 0.4), color],
       ).createShader(rect);
     canvas.drawArc(rect, 0, 2 * math.pi, false, track);
-    canvas.drawArc(rect, -math.pi / 2, 2 * math.pi * value.clamp(0.0, 1.0), false, arc);
+    canvas.drawArc(
+      rect,
+      -math.pi / 2,
+      2 * math.pi * value.clamp(0.0, 1.0),
+      false,
+      arc,
+    );
   }
 
   @override
-  bool shouldRepaint(_RingPainter old) => old.value != value || old.color != color;
+  bool shouldRepaint(_RingPainter old) =>
+      old.value != value || old.color != color;
 }
 
 class _InfoCard extends StatelessWidget {
-  const _InfoCard({required this.icon, required this.title, required this.rows});
+  const _InfoCard({
+    required this.icon,
+    required this.title,
+    required this.rows,
+  });
 
   final IconData icon;
   final String title;
@@ -346,20 +417,33 @@ class _InfoCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(children: [
-            Icon(icon, size: 18, color: Theme.of(context).colorScheme.primary),
-            const SizedBox(width: 8),
-            Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
-          ]),
+          Row(
+            children: [
+              Icon(
+                icon,
+                size: 18,
+                color: Theme.of(context).colorScheme.primary,
+              ),
+              const SizedBox(width: 8),
+              Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
+            ],
+          ),
           const SizedBox(height: 8),
           for (final entry in rows.entries)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 1.5),
-              child: Row(children: [
-                Text(entry.key, style: TextStyle(color: Colors.white.withValues(alpha: 0.55))),
-                const Spacer(),
-                Text(entry.value),
-              ]),
+              child: Row(
+                children: [
+                  Text(
+                    entry.key,
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: 0.55),
+                    ),
+                  ),
+                  const Spacer(),
+                  Text(entry.value),
+                ],
+              ),
             ),
         ],
       ),
@@ -380,10 +464,15 @@ class _MockControls extends StatelessWidget {
       runSpacing: 8,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        Text('Simulador:', style: TextStyle(color: Colors.white.withValues(alpha: 0.6))),
+        Text(
+          'Simulador:',
+          style: TextStyle(color: Colors.white.withValues(alpha: 0.6)),
+        ),
         for (final gear in [Gear.p, Gear.r, Gear.n, Gear.d])
           OutlinedButton(
-            onPressed: simulator.running ? null : () => CarbusMock.setGear(gear),
+            onPressed: simulator.running
+                ? null
+                : () => CarbusMock.setGear(gear),
             child: Text(gear.label),
           ),
         FilledButton.icon(
@@ -395,7 +484,9 @@ class _MockControls extends StatelessWidget {
             }
             onChanged();
           },
-          icon: Icon(simulator.running ? Icons.stop_rounded : Icons.play_arrow_rounded),
+          icon: Icon(
+            simulator.running ? Icons.stop_rounded : Icons.play_arrow_rounded,
+          ),
           label: Text(simulator.running ? 'Parar' : 'Simular direção'),
         ),
         TextButton(
