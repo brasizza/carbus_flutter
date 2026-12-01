@@ -1,6 +1,6 @@
 name: carbus_flutter
 description: "Flutter bridge to jconfig-carbus: live telemetry (speed, gear, battery, range, climate) from Desay SV head units in Chery-group cars, with a mock for the Android emulator. Not affiliated with Desay SV or Chery."
-version: 0.1.0
+version: 0.2.0
 # Publish only after jconfig-carbus is public (the Android side depends on it).
 publish_to: none
 

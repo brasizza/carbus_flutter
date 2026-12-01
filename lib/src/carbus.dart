@@ -40,14 +40,26 @@ abstract final class Carbus {
   /// Calling it again with [CarbusMode.auto] or the same mode returns the
   /// current status; a different explicit mode switches.
   /// [debugLogging] sends jconfig-carbus logs to logcat.
+  ///
+  /// [allowMockFallback] decides what `auto` does on a real device when the
+  /// head unit does not answer: true serves the mock (handy while developing),
+  /// false keeps the real proxy and reports `connected: false`, so a car never
+  /// shows simulated numbers. Defaults to true in debug/profile builds and
+  /// **false in release builds**. The emulator always gets the mock.
   static Future<CarbusStatus> initialize({
     CarbusMode mode = CarbusMode.auto,
     Duration connectTimeout = const Duration(seconds: 3),
     bool debugLogging = false,
+    bool? allowMockFallback,
   }) {
     final pending = _initializing;
     if (pending != null) return pending;
-    final future = _initialize(mode, connectTimeout, debugLogging);
+    final future = _initialize(
+      mode,
+      connectTimeout,
+      debugLogging,
+      allowMockFallback ?? !kReleaseMode,
+    );
     _initializing = future;
     return future.whenComplete(() => _initializing = null);
   }
@@ -56,12 +68,14 @@ abstract final class Carbus {
     CarbusMode mode,
     Duration connectTimeout,
     bool debugLogging,
+    bool allowMockFallback,
   ) async {
     _ensureSupported();
     final map = await _methods.invokeMapMethod<Object?, Object?>('initialize', {
       'mode': mode.name,
       'connectTimeoutMs': connectTimeout.inMilliseconds,
       'debugLogging': debugLogging,
+      'allowMockFallback': allowMockFallback,
     });
     return _status = CarbusStatus.fromMap(map ?? const {});
   }
@@ -128,11 +142,23 @@ abstract final class Carbus {
     );
   }
 
+  /// Mock only: a car with ([present]) or without the ADAS package.
+  static Future<void> setMockAdas(bool present) async {
+    await _ensureInitialized();
+    await _methods.invokeMethod<void>('setMockAdas', {'present': present});
+  }
+
   /// Mock only: back to the seeded parked car.
   static Future<void> resetMock() async {
     await _ensureInitialized();
     await _methods.invokeMethod<void>('resetMock');
   }
+
+  /// Internal: lets [CarbusCluster] share the channel and the lazy initialize.
+  static MethodChannel get channel => _methods;
+
+  /// Internal: initializes with defaults when nobody did yet.
+  static Future<void> ensureInitialized() => _ensureInitialized();
 
   static Future<void> _ensureInitialized() async {
     if (!_status.initialized) await initialize();

@@ -148,11 +148,25 @@ await CarbusMock.reset();                  // back to the parked car
 
 On the real head unit every mock call fails with `PlatformException(NOT_MOCK)`.
 
+### Release builds never show simulated data
+
+In a release build `auto` does **not** fall back to the mock on a real device: if the head unit
+does not answer, the status says `connected: false` and the readings stay empty, instead of
+showing fake numbers in a real car. The emulator still gets the mock. Override with
+`Carbus.initialize(allowMockFallback: true)` (or `false` in debug to test the real behaviour).
+
+For the strictest setup, ask for the head unit explicitly in release:
+
+```dart
+await Carbus.initialize(mode: kReleaseMode ? CarbusMode.headUnit : CarbusMode.auto);
+```
+
 ### `CarTelemetry`
 
 | Field | Source | Notes |
 |---|---|---|
-| `speedKmh` | READONLY_INFO 0 | |
+| `speedKmh` | READONLY_INFO 0 | single read; stayed at 0 on a moving Jaecoo 7, see below |
+| `speedRaw`, `speedGaugeRaw`, `displaySpeedRaw` | READONLY_INFO 0, READONLY_INFO 119, NEW_ENERGY 9 | raw bytes, for `speedFrom` |
 | `gear` | READONLY_INFO 26 | P and D confirmed on the car; R and N inferred |
 | `powerMode` / `isPowerOn` | READONLY_INFO 13 | only 4 (on) is confirmed |
 | `handbrakeApplied` | READONLY_INFO 75 | |
@@ -168,6 +182,65 @@ On the real head unit every mock call fails with `PlatformException(NOT_MOCK)`.
 
 `null` means the read failed or the car does not report the item. How sure each mapping is
 lives in jconfig-carbus's `docs/carinfo-items.md`.
+
+#### Speed (experimental)
+
+On a moving Jaecoo 7 the single read of `READONLY_INFO / 0` stayed at 0. Like the ranges, the
+value probably comes as several bytes, and a single read returns only the first one. Until the
+right item and encoding are confirmed, read it through a `SpeedSource`:
+
+```dart
+final kmh = t.speedFrom(SpeedSource.auto); // or carSpeed16, gauge16, gauge16Tenths...
+```
+
+`auto` takes the first plausible value (1–260 km/h) of `READONLY_INFO 119`
+(`ID_SPEED_GAUGE_DISPLAY`, undocumented) and then `READONLY_INFO 0`, both read big-endian,
+and falls back to `speedKmh`. To find the right one, show the raw arrays and the decoded
+candidates while a passenger compares them with the car's own speed.
+
+## Driver assist (ADAS)
+
+`CarTelemetry` carries the **settings** of the assist functions (`aebOn`, `fcwLevel`,
+`laneDepartureWarningOn`, `laneDeparturePreventionOn`, `emergencyLaneKeepingOn`, `autoHoldOn`),
+not live ADAS data such as a car ahead. A car without the ADAS package reads every switch as
+0, which is also what "off" reads; `adasDetected` is true when at least one function is on.
+Let users force the ADAS section on or off when it matters.
+
+## Instrument cluster
+
+Put a screen of your app on the cluster's navigation area:
+
+```kotlin
+// android/app/src/main/kotlin/.../ClusterActivity.kt
+class ClusterActivity : FlutterActivity() {
+    override fun getDartEntrypointFunctionName() = "clusterMain"
+}
+```
+
+```xml
+<!-- AndroidManifest.xml -->
+<activity android:name=".ClusterActivity" android:exported="false"
+    android:launchMode="singleInstance" android:taskAffinity=".cluster"
+    android:theme="@style/NormalTheme" android:resizeableActivity="true"
+    android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|uiMode"
+    android:hardwareAccelerated="true" />
+```
+
+```dart
+// lib/main.dart
+@pragma('vm:entry-point')
+void clusterMain(List<String> args) => runApp(MyClusterScreen(args));
+
+// from the normal app:
+final displays = await CarbusCluster.displays();
+await CarbusCluster.show(activity: 'com.example.app.ClusterActivity', args: ['dark']);
+await CarbusCluster.hide();
+```
+
+`show` sends the `ClusterNavigation` signal on the head unit, then starts the activity on the
+cluster display (the first non-default display named like a cluster, or one you pick). On the
+emulator, add a secondary display in Extended controls > Displays. Not verified on a car yet:
+if the display refuses the window you get `LAUNCH_DENIED`.
 
 ## Installing on the head unit
 

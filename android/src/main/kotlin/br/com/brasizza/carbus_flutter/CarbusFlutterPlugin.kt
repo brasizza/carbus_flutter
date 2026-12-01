@@ -10,12 +10,15 @@ import app.jconfig.carbus.carinfo.CarInfoProxy
 import app.jconfig.carbus.log.CarBusLog
 import app.jconfig.carbus.log.CarBusLogger
 import io.flutter.embedding.engine.plugins.FlutterPlugin
+import io.flutter.embedding.engine.plugins.activity.ActivityAware
+import io.flutter.embedding.engine.plugins.activity.ActivityPluginBinding
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.RejectedExecutionException
+import java.lang.ref.WeakReference
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -33,6 +36,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 class CarbusFlutterPlugin :
     FlutterPlugin,
+    ActivityAware,
     MethodChannel.MethodCallHandler,
     EventChannel.StreamHandler {
 
@@ -47,27 +51,29 @@ class CarbusFlutterPlugin :
     private var initializing = false
     private val pendingInit = mutableListOf<MethodChannel.Result>()
 
+    private var cluster: ClusterController? = null
+    private var activity: android.app.Activity? = null
+
     private var sink: EventChannel.EventSink? = null
     private var intervalMs = DEFAULT_INTERVAL_MS
     private val readInFlight = AtomicBoolean(false)
 
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         context = binding.applicationContext
-        io = Executors.newSingleThreadExecutor { runnable ->
-            Thread(runnable, "carbus-io").apply { isDaemon = true }
-        }
+        // One io thread for every engine: the shared mock car is not thread-safe.
+        io = sharedIo
         methodChannel = MethodChannel(binding.binaryMessenger, METHOD_CHANNEL)
         methodChannel.setMethodCallHandler(this)
         eventChannel = EventChannel(binding.binaryMessenger, EVENT_CHANNEL)
         eventChannel.setStreamHandler(this)
+        cluster = ClusterController(context, main)
     }
 
     override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         methodChannel.setMethodCallHandler(null)
         eventChannel.setStreamHandler(null)
         stopPolling()
-        io?.shutdown()
-        io = null
+        io = null // shared with other engines: never shut down
         session = null
     }
 
@@ -106,6 +112,20 @@ class CarbusFlutterPlugin :
                     }
                 }
             }
+            "setMockAdas" -> withSession(result) { s ->
+                val present = call.argument<Boolean>("present")
+                when {
+                    present == null -> badArguments(result, "present")
+                    !s.isMock -> notMock(result)
+                    else -> runIo(result) {
+                        s.setMockAdas(present)
+                        null
+                    }
+                }
+            }
+            "clusterDisplays" -> result.success(cluster?.displays() ?: emptyList<Any>())
+            "clusterShow" -> withSession(result) { s -> clusterShow(call, result, s) }
+            "clusterHide" -> clusterHide(result)
             "resetMock" -> withSession(result) { s ->
                 if (!s.isMock) {
                     notMock(result)
@@ -123,6 +143,8 @@ class CarbusFlutterPlugin :
     private fun initialize(call: MethodCall, result: MethodChannel.Result) {
         val requested = CarbusMode.from(call.argument<String>("mode"))
         val timeoutMs = call.argument<Number>("connectTimeoutMs")?.toLong() ?: DEFAULT_CONNECT_TIMEOUT_MS
+        // Release builds send false: a real car must never get simulated numbers.
+        val allowFallback = call.argument<Boolean>("allowMockFallback") ?: true
         if (call.argument<Boolean>("debugLogging") == true) {
             CarBusLog.logger = CarBusLogger.ANDROID
         }
@@ -147,7 +169,7 @@ class CarbusFlutterPlugin :
         // of reading zeros (headUnit) or waiting for the timeout (auto).
         if (!CarbusSession.vendorClientBundled) {
             Log.e(TAG, "vdbus-client is not packaged in this APK ($VENDOR_HINT)")
-            if (requested == CarbusMode.HEAD_UNIT) {
+            if (requested == CarbusMode.HEAD_UNIT || !allowFallback) {
                 failInit("VENDOR_CLIENT_MISSING", "vdbus-client is not packaged in this APK. $VENDOR_HINT")
             } else {
                 finishInit(CarbusSession.mock(fellBack = true, emulator = emulator))
@@ -163,11 +185,11 @@ class CarbusFlutterPlugin :
                 when {
                     connected -> finishInit(CarbusSession.headUnit(emulator))
                     SystemClock.uptimeMillis() >= deadline -> finishInit(
-                        if (requested == CarbusMode.AUTO) {
+                        if (requested == CarbusMode.AUTO && allowFallback) {
                             CarbusSession.mock(fellBack = true, emulator = emulator)
                         } else {
-                            // Explicit head-unit mode: keep the real proxy even if it is not
-                            // connected yet; status().connected tells the app.
+                            // Head-unit mode, or auto without fallback (release): keep the real
+                            // proxy even if it is not connected yet; status().connected tells the app.
                             CarbusSession.headUnit(emulator)
                         }
                     )
@@ -243,6 +265,81 @@ class CarbusFlutterPlugin :
         }
     }
 
+    // region Instrument cluster
+
+    private fun clusterShow(call: MethodCall, result: MethodChannel.Result, s: CarbusSession) {
+        val controller = cluster ?: return result.error("DETACHED", "Plugin detached.", null)
+        val activityClass = call.argument<String>("activity")
+            ?: return badArguments(result, "activity")
+        val args = call.argument<List<String>>("args") ?: emptyList()
+        val display = controller.pickDisplay(call.argument<Int>("displayId"))
+            ?: return result.error(
+                "NO_CLUSTER_DISPLAY",
+                "No secondary display found. On the emulator add one in Extended controls > Displays.",
+                null
+            )
+
+        // Replace whatever is on the cluster now (a new theme, for example).
+        controller.finishClusterActivity()
+
+        val launch = { signalled: Boolean ->
+            // Give the finished activity a moment to leave the display.
+            main.postDelayed({
+                try {
+                    controller.launch(activityClass, display.displayId, args)
+                    result.success(
+                        mapOf("displayId" to display.displayId, "displayName" to display.name, "signalled" to signalled)
+                    )
+                } catch (e: SecurityException) {
+                    result.error("LAUNCH_DENIED", "Display ${display.displayId} refused the activity: ${e.message}", null)
+                } catch (e: android.content.ActivityNotFoundException) {
+                    result.error("ACTIVITY_NOT_FOUND", "$activityClass is not declared in the manifest.", null)
+                }
+            }, RELAUNCH_DELAY_MS)
+        }
+
+        if (s.mode == CarbusMode.HEAD_UNIT) {
+            controller.signalToCluster(CLUSTER_SIGNAL_TIMEOUT_MS) { signalled -> launch(signalled) }
+        } else {
+            launch(false)
+        }
+    }
+
+    private fun clusterHide(result: MethodChannel.Result) {
+        val controller = cluster ?: return result.error("DETACHED", "Plugin detached.", null)
+        val closed = controller.finishClusterActivity()
+        val signalled = controller.signalToCenter()
+        result.success(mapOf("closed" to closed, "signalled" to signalled))
+    }
+
+    // ActivityAware: remember the activity this engine runs on when it sits on a secondary
+    // display, so hide() from the control screen can close it.
+
+    override fun onAttachedToActivity(binding: ActivityPluginBinding) = track(binding.activity)
+
+    override fun onReattachedToActivityForConfigChanges(binding: ActivityPluginBinding) = track(binding.activity)
+
+    override fun onDetachedFromActivityForConfigChanges() = untrack()
+
+    override fun onDetachedFromActivity() = untrack()
+
+    private fun track(current: android.app.Activity) {
+        activity = current
+        if (ClusterController.displayIdOf(current) != android.view.Display.DEFAULT_DISPLAY) {
+            ClusterController.clusterActivity = WeakReference(current)
+        }
+    }
+
+    private fun untrack() {
+        val current = activity
+        if (current != null && ClusterController.clusterActivity?.get() === current && current.isFinishing) {
+            ClusterController.clusterActivity = null
+        }
+        activity = null
+    }
+
+    // endregion
+
     private fun badArguments(result: MethodChannel.Result, name: String) =
         result.error("BAD_ARGUMENTS", "Missing or invalid argument: $name", null)
 
@@ -315,6 +412,15 @@ class CarbusFlutterPlugin :
         const val MIN_INTERVAL_MS = 100L
         const val DEFAULT_CONNECT_TIMEOUT_MS = 3000L
         const val CONNECT_POLL_MS = 100L
+        const val CLUSTER_SIGNAL_TIMEOUT_MS = 3000L
+        const val RELAUNCH_DELAY_MS = 250L
+
+        /** Bus reads and mock writes of every plugin instance, serialized on one daemon thread. */
+        val sharedIo: ExecutorService by lazy {
+            Executors.newSingleThreadExecutor { runnable ->
+                Thread(runnable, "carbus-io").apply { isDaemon = true }
+            }
+        }
 
         /** CarInfoProxy is a process-wide singleton: start it once per process. */
         @Volatile

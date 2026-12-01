@@ -88,3 +88,25 @@ abstract final class HvacItems {
   /// Outside temperature, raw = (°C + 55) × 2.
   static const outsideTemp = 19;
 }
+
+/// Driver-assist switches in [CarModules.carSetting] (`AssistIds` in jconfig-carbus).
+/// Written 1 = on / 2 = off; the stock UI gates every write on ignition and speed.
+abstract final class CarSettingItems {
+  /// Forward collision warning: two values, `[switch, sensitivity]`.
+  static const fcw = 36;
+
+  /// Automatic emergency braking; on when 1.
+  static const aeb = 37;
+
+  /// Lane departure warning; on when 1.
+  static const laneDepartureWarning = 56;
+
+  /// Emergency lane keeping; on when 1.
+  static const emergencyLaneKeeping = 107;
+
+  /// Lane departure prevention (steers back); on when 1.
+  static const laneDeparturePrevention = 108;
+
+  /// Auto hold; on when 1 or 2.
+  static const autoHold = 153;
+}

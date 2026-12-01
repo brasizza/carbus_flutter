@@ -5,6 +5,7 @@ library;
 export 'src/car_items.dart';
 export 'src/car_telemetry.dart';
 export 'src/carbus.dart';
+export 'src/carbus_cluster.dart';
 export 'src/carbus_mock.dart';
 export 'src/carbus_status.dart';
 export 'src/enums.dart';

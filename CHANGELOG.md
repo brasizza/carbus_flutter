@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.2.0 - 2026-11-30
+
+- **Speed (experimental)**: on a moving Jaecoo 7 the single read of `READONLY_INFO / 0` stayed
+  at 0. `CarTelemetry` now carries the raw bytes of three candidates (`speedRaw`,
+  `speedGaugeRaw` for the undocumented `ID_SPEED_GAUGE_DISPLAY` = 119, `displaySpeedRaw`) and
+  `speedFrom(SpeedSource)` decodes them (1 byte, 2 bytes, 2 bytes in tenths, or `auto`).
+
+- **Instrument cluster**: `CarbusCluster.displays()`, `show(activity:, displayId:, args:)` and
+  `hide()`. `show` sends jconfig-carbus's `ClusterNavigation` signal (head unit) and starts the
+  given activity on the cluster display; on the emulator it uses a secondary display. This is
+  the first thing in the plugin that writes to the car (display signals only).
+- **Driver assist state** in `CarTelemetry`: `aebOn`, `fcwLevel`, `laneDepartureWarningOn`,
+  `emergencyLaneKeepingOn`, `laneDeparturePreventionOn`, `autoHoldOn` and `adasDetected`
+  (at least one function on: a car without ADAS reads like one with everything off).
+- Mock: seeded with ADAS on; `CarbusMock.setAdas(false)` simulates a car without it, plus
+  per-function setters.
+
 ## 0.1.0 - 2026-11-30
 
 First version. Read-only.
@@ -17,4 +34,7 @@ First version. Read-only.
 - `CarbusStatus.vendorClientBundled`: detects an APK without jconfig-carbus's `vdbus-client`
   (the head unit has no copy of it). `auto` falls back to the mock, `headUnit` fails with
   `VENDOR_CLIENT_MISSING`, and the deploy script refuses such an APK.
+- `Carbus.initialize(allowMockFallback:)`: in release builds `auto` no longer falls back to the
+  mock on a real device (default `!kReleaseMode`); the app gets `connected: false` instead of
+  simulated numbers. The emulator still gets the mock.
 - Built on jconfig-carbus 0.2.0.

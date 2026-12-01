@@ -76,3 +76,50 @@ enum RegenLevel {
     return null;
   }
 }
+
+/// Forward collision warning (`CAR_SETTING / 36`): off, or on with a sensitivity.
+enum FcwLevel {
+  off('Desligado'),
+  near('Próximo'),
+  standard('Padrão'),
+  far('Distante');
+
+  const FcwLevel(this.label);
+
+  final String label;
+
+  bool get isOn => this != off;
+
+  static FcwLevel? fromName(String? name) {
+    if (name == null) return null;
+    final lower = name.toLowerCase();
+    for (final level in FcwLevel.values) {
+      if (level.name == lower) return level;
+    }
+    return null;
+  }
+}
+
+/// Where to read the vehicle speed from. EXPERIMENTAL: `READONLY_INFO / 0` is only
+/// confirmed at rest, and on a moving Jaecoo 7 the single-value read stayed at 0,
+/// which suggests a multi-byte value (a single read returns only the high byte, as
+/// with the ranges). Compare the candidates with the car's own speed (a passenger,
+/// car moving slowly) and keep the one that matches.
+enum SpeedSource {
+  auto('Automático', 'mostrador (119) ou velocidade (0), 2 bytes, o primeiro valor plausível'),
+  carSpeed('Item 0 · 1 byte', 'leitura simples (a de antes)'),
+  carSpeed16('Item 0 · 2 bytes', 'big-endian, km/h'),
+  carSpeed16Tenths('Item 0 · 2 bytes ÷ 10', 'big-endian, décimos de km/h'),
+  gauge('Item 119 · 1 byte', 'ID_SPEED_GAUGE_DISPLAY'),
+  gauge16('Item 119 · 2 bytes', 'ID_SPEED_GAUGE_DISPLAY big-endian'),
+  gauge16Tenths('Item 119 · 2 bytes ÷ 10', 'ID_SPEED_GAUGE_DISPLAY em décimos'),
+  display('Energia 9 · 1 byte', 'NEW_ENERGY 9 (também pode ser o modo EV/HEV)');
+
+  const SpeedSource(this.label, this.detail);
+
+  final String label;
+  final String detail;
+
+  static SpeedSource fromName(String? name) =>
+      SpeedSource.values.firstWhere((s) => s.name == name, orElse: () => SpeedSource.auto);
+}

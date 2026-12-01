@@ -46,7 +46,19 @@ void main() {
             'fanLevel': 3,
             'climateOn': true,
             'recirculation': null,
+            'adasDetected': true,
+            'aebOn': true,
+            'fcwLevel': 'STANDARD',
+            'laneDepartureWarningOn': false,
+            'emergencyLaneKeepingOn': true,
+            'laneDeparturePreventionOn': null,
+            'autoHoldOn': false,
           };
+        case 'clusterDisplays':
+          return [
+            {'id': 0, 'name': 'Built-in', 'width': 1440, 'height': 1920, 'densityDpi': 240, 'isDefault': true, 'likelyCluster': false},
+            {'id': 2, 'name': 'Cluster', 'width': 1920, 'height': 720, 'densityDpi': 160, 'isDefault': false, 'likelyCluster': true},
+          ];
         case 'setMockItem':
           return null;
       }
@@ -65,6 +77,8 @@ void main() {
     expect(status.emulator, isTrue);
     expect(status.vendorClientBundled, isTrue);
     expect(calls.first.arguments['mode'], 'mock');
+    // flutter test runs in debug mode: fallback allowed by default
+    expect(calls.first.arguments['allowMockFallback'], isTrue);
   });
 
   test('read decodes a telemetry snapshot', () async {
@@ -80,6 +94,19 @@ void main() {
     expect(t.passengerTempLabel, '22°');
     expect(t.recirculation, isNull);
     expect(t.odometerKm, 12345.0);
+    expect(t.adasDetected, isTrue);
+    expect(t.fcwLevel, FcwLevel.standard);
+    expect(t.anyLaneAssistOn, isTrue);
+    expect(t.laneDeparturePreventionOn, isNull);
+  });
+
+  test('cluster displays are parsed', () async {
+    final displays = await CarbusCluster.displays();
+    expect(displays, hasLength(2));
+    final cluster = displays.firstWhere((d) => d.likelyCluster);
+    expect(cluster.id, 2);
+    expect(cluster.logicalSize.width, 1920);
+    expect(cluster.aspectRatio, closeTo(2.67, 0.01));
   });
 
   test('CarbusMock.setGear sends the bus code', () async {
@@ -89,6 +116,30 @@ void main() {
       'module': CarModules.readOnlyInfo,
       'id': ReadOnlyItems.gear,
       'value': 2,
+    });
+  });
+
+  group('speed decoding', () {
+    CarTelemetry car({List<int> raw = const [], List<int> gauge = const [], int? single}) => CarTelemetry(
+          timestamp: DateTime(2026),
+          mode: CarbusMode.headUnit,
+          connected: true,
+          speedKmh: single,
+          speedRaw: raw,
+          speedGaugeRaw: gauge,
+        );
+
+    test('two bytes big-endian', () {
+      final t = car(raw: [0, 62], single: 0);
+      expect(t.speedFrom(SpeedSource.carSpeed), 0);
+      expect(t.speedFrom(SpeedSource.carSpeed16), 62);
+      expect(car(raw: [0x02, 0x58]).speedFrom(SpeedSource.carSpeed16Tenths), 60);
+    });
+
+    test('auto prefers the gauge, skips implausible values, falls back to the single read', () {
+      expect(car(gauge: [0, 80], raw: [0, 79]).speedFrom(SpeedSource.auto), 80);
+      expect(car(gauge: [0x02, 0x58], raw: [0, 60]).speedFrom(SpeedSource.auto), 60);
+      expect(car(single: 12).speedFrom(SpeedSource.auto), 12);
     });
   });
 

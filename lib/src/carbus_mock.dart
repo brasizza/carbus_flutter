@@ -61,6 +61,32 @@ abstract final class CarbusMock {
   static Future<void> setClimateOn(bool on) =>
       Carbus.setMockItem(CarModules.hvac, HvacItems.power, on ? 1 : 2);
 
+  /// A car with or without the ADAS package (functions on / every switch reading 0).
+  static Future<void> setAdas(bool present) => Carbus.setMockAdas(present);
+
+  static Future<void> setAeb(bool on) =>
+      Carbus.setMockItem(CarModules.carSetting, CarSettingItems.aeb, on ? 1 : 0);
+
+  static Future<void> setLaneDepartureWarning(bool on) =>
+      Carbus.setMockItem(CarModules.carSetting, CarSettingItems.laneDepartureWarning, on ? 1 : 0);
+
+  static Future<void> setLaneDeparturePrevention(bool on) =>
+      Carbus.setMockItem(CarModules.carSetting, CarSettingItems.laneDeparturePrevention, on ? 1 : 0);
+
+  static Future<void> setAutoHold(bool on) =>
+      Carbus.setMockItem(CarModules.carSetting, CarSettingItems.autoHold, on ? 1 : 0);
+
+  static Future<void> setFcw(FcwLevel level) => Carbus.setMockItems(
+        CarModules.carSetting,
+        CarSettingItems.fcw,
+        switch (level) {
+          FcwLevel.off => [2, 1],
+          FcwLevel.near => [1, 2],
+          FcwLevel.standard => [1, 1],
+          FcwLevel.far => [1, 3],
+        },
+      );
+
   static Future<void> reset() => Carbus.resetMock();
 
   static List<int> _be16(int value) => [(value >> 8) & 0xFF, value & 0xFF];

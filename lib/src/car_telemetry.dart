@@ -8,6 +8,9 @@ class CarTelemetry {
     required this.mode,
     required this.connected,
     this.speedKmh,
+    this.speedRaw = const [],
+    this.speedGaugeRaw = const [],
+    this.displaySpeedRaw = const [],
     this.gear = Gear.unknown,
     this.powerMode,
     this.handbrakeApplied,
@@ -26,6 +29,13 @@ class CarTelemetry {
     this.fanLevel,
     this.climateOn,
     this.recirculation,
+    this.adasDetected = false,
+    this.aebOn,
+    this.fcwLevel,
+    this.laneDepartureWarningOn,
+    this.emergencyLaneKeepingOn,
+    this.laneDeparturePreventionOn,
+    this.autoHoldOn,
   });
 
   factory CarTelemetry.fromMap(Map<Object?, Object?> map) {
@@ -39,6 +49,9 @@ class CarTelemetry {
           : CarbusMode.mock,
       connected: map['connected'] == true,
       speedKmh: _int(map['speedKmh']),
+      speedRaw: _ints(map['speedRaw']),
+      speedGaugeRaw: _ints(map['speedGaugeRaw']),
+      displaySpeedRaw: _ints(map['displaySpeedRaw']),
       gear: Gear.fromCode(_int(map['gearCode'])),
       powerMode: _int(map['powerMode']),
       handbrakeApplied: _bool(map['handbrakeApplied']),
@@ -57,6 +70,13 @@ class CarTelemetry {
       fanLevel: _int(map['fanLevel']),
       climateOn: _bool(map['climateOn']),
       recirculation: _bool(map['recirculation']),
+      adasDetected: map['adasDetected'] == true,
+      aebOn: _bool(map['aebOn']),
+      fcwLevel: FcwLevel.fromName(map['fcwLevel'] as String?),
+      laneDepartureWarningOn: _bool(map['laneDepartureWarningOn']),
+      emergencyLaneKeepingOn: _bool(map['emergencyLaneKeepingOn']),
+      laneDeparturePreventionOn: _bool(map['laneDeparturePreventionOn']),
+      autoHoldOn: _bool(map['autoHoldOn']),
     );
   }
 
@@ -67,7 +87,49 @@ class CarTelemetry {
   final bool connected;
 
   // Driving
+  /// `READONLY_INFO / 0` read as a single value. May stay at 0 while moving: see
+  /// [SpeedSource] and [speedFrom].
   final int? speedKmh;
+
+  /// Raw VALUE arrays of the speed candidates (diagnostics): `READONLY_INFO / 0`,
+  /// `READONLY_INFO / 119` (speed gauge display) and `NEW_ENERGY / 9`.
+  final List<int> speedRaw;
+  final List<int> speedGaugeRaw;
+  final List<int> displaySpeedRaw;
+
+  /// Speed decoded from [source]; see [SpeedSource]. Falls back to [speedKmh]
+  /// when the source has no data (the mock, for example).
+  int? speedFrom(SpeedSource source) => switch (source) {
+        SpeedSource.auto => _autoSpeed(),
+        SpeedSource.carSpeed => _first(speedRaw) ?? speedKmh,
+        SpeedSource.carSpeed16 => _bigEndian(speedRaw) ?? speedKmh,
+        SpeedSource.carSpeed16Tenths => _tenths(_bigEndian(speedRaw)) ?? speedKmh,
+        SpeedSource.gauge => _first(speedGaugeRaw) ?? speedKmh,
+        SpeedSource.gauge16 => _bigEndian(speedGaugeRaw) ?? speedKmh,
+        SpeedSource.gauge16Tenths => _tenths(_bigEndian(speedGaugeRaw)) ?? speedKmh,
+        SpeedSource.display => _first(displaySpeedRaw) ?? speedKmh,
+      };
+
+  int? _autoSpeed() {
+    for (final candidate in [_bigEndian(speedGaugeRaw), _bigEndian(speedRaw)]) {
+      if (candidate != null && candidate > 0 && candidate <= 260) return candidate;
+    }
+    return speedKmh;
+  }
+
+  static int? _first(List<int> values) => values.isEmpty ? null : values.first;
+
+  /// Up to 4 bytes, big-endian.
+  static int? _bigEndian(List<int> values) {
+    if (values.isEmpty) return null;
+    var result = 0;
+    for (final byte in values.take(4)) {
+      result = (result << 8) | (byte & 0xFF);
+    }
+    return result;
+  }
+
+  static int? _tenths(int? value) => value == null ? null : (value / 10).round();
   final Gear gear;
 
   /// Raw `ID_CAR_POWER_MODE`; only 4 (on) is confirmed. See [isPowerOn].
@@ -97,6 +159,25 @@ class CarTelemetry {
   final bool? climateOn;
   final bool? recirculation;
 
+  // Driver assist (CAR_SETTING). These are the SETTINGS of each function, not live ADAS
+  // data: whether it is enabled, not what the cameras see.
+
+  /// At least one assist function reads "on". A car without the ADAS package reads every
+  /// switch as 0, which is also what "off" reads, so `false` can mean either.
+  final bool adasDetected;
+  final bool? aebOn;
+  final FcwLevel? fcwLevel;
+  final bool? laneDepartureWarningOn;
+  final bool? emergencyLaneKeepingOn;
+  final bool? laneDeparturePreventionOn;
+  final bool? autoHoldOn;
+
+  /// Any lane function (warning, prevention or emergency keeping) is on.
+  bool get anyLaneAssistOn =>
+      laneDepartureWarningOn == true ||
+      laneDeparturePreventionOn == true ||
+      emergencyLaneKeepingOn == true;
+
   bool get isMock => mode == CarbusMode.mock;
 
   /// Gear P. Gate anything distracting (animations, settings) on this.
@@ -123,6 +204,9 @@ class CarTelemetry {
   }
 
   static int? _int(Object? value) => value is num ? value.toInt() : null;
+
+  static List<int> _ints(Object? value) =>
+      value is List ? [for (final v in value) if (v is num) v.toInt()] : const [];
 
   static double? _double(Object? value) => value is num ? value.toDouble() : null;
 
