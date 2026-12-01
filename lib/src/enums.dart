@@ -123,3 +123,37 @@ enum SpeedSource {
   static SpeedSource fromName(String? name) =>
       SpeedSource.values.firstWhere((s) => s.name == name, orElse: () => SpeedSource.auto);
 }
+
+/// How to turn the raw engine coolant value (`READONLY_INFO / 100`,
+/// `ID_WATER_TEMPERATURE`) into °C. EXPERIMENTAL: the item is undocumented. The head
+/// unit passes most CAN signals through unchanged (the outside temperature comes as
+/// (°C + 55) × 2), so the likeliest is the usual engine encoding, °C + 40.
+///
+/// To check: with the engine cold (car parked for hours) the coolant is close to the
+/// outside temperature; after ~20 min with the combustion engine running it sits
+/// around 85–100 °C.
+enum CoolantDecoding {
+  offset40('bruto − 40', 'padrão das centrais de motor (o mais provável)'),
+  celsius('bruto = °C', 'a central já converteu'),
+  scaled075('bruto × 0,75 − 48', 'escala de algumas centrais de motor'),
+  half55('bruto ÷ 2 − 55', 'mesma conta da temperatura externa');
+
+  const CoolantDecoding(this.label, this.detail);
+
+  final String label;
+  final String detail;
+
+  /// °C, or null when [raw] decodes to something no engine reads (-30..150 °C).
+  int? decode(int raw) {
+    final celsius = switch (this) {
+      CoolantDecoding.offset40 => raw - 40.0,
+      CoolantDecoding.celsius => raw.toDouble(),
+      CoolantDecoding.scaled075 => raw * 0.75 - 48,
+      CoolantDecoding.half55 => raw / 2 - 55,
+    };
+    return celsius < -30 || celsius > 150 ? null : celsius.round();
+  }
+
+  static CoolantDecoding fromName(String? name) =>
+      CoolantDecoding.values.firstWhere((d) => d.name == name, orElse: () => CoolantDecoding.offset40);
+}

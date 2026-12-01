@@ -2,6 +2,10 @@
 
 ## 0.2.0 - 2026-11-30
 
+- **Engine coolant temperature (experimental)**: `CarTelemetry.coolantTempRaw` carries the
+  raw bytes of the undocumented `ID_WATER_TEMPERATURE` (`READONLY_INFO / 100`) and
+  `coolantTempC([CoolantDecoding])` decodes them (default °C + 40). `CarbusMock.setCoolantTemp`.
+
 - **Speed (experimental)**: on a moving Jaecoo 7 the single read of `READONLY_INFO / 0` stayed
   at 0. `CarTelemetry` now carries the raw bytes of three candidates (`speedRaw`,
   `speedGaugeRaw` for the undocumented `ID_SPEED_GAUGE_DISPLAY` = 119, `displaySpeedRaw`) and

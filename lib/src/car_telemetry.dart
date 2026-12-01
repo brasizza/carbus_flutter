@@ -11,6 +11,7 @@ class CarTelemetry {
     this.speedRaw = const [],
     this.speedGaugeRaw = const [],
     this.displaySpeedRaw = const [],
+    this.coolantTempRaw = const [],
     this.gear = Gear.unknown,
     this.powerMode,
     this.handbrakeApplied,
@@ -52,6 +53,7 @@ class CarTelemetry {
       speedRaw: _ints(map['speedRaw']),
       speedGaugeRaw: _ints(map['speedGaugeRaw']),
       displaySpeedRaw: _ints(map['displaySpeedRaw']),
+      coolantTempRaw: _ints(map['coolantTempRaw']),
       gear: Gear.fromCode(_int(map['gearCode'])),
       powerMode: _int(map['powerMode']),
       handbrakeApplied: _bool(map['handbrakeApplied']),
@@ -109,6 +111,20 @@ class CarTelemetry {
         SpeedSource.gauge16Tenths => _tenths(_bigEndian(speedGaugeRaw)) ?? speedKmh,
         SpeedSource.display => _first(displaySpeedRaw) ?? speedKmh,
       };
+
+  /// Raw VALUE array of the engine coolant temperature (`READONLY_INFO / 100`).
+  final List<int> coolantTempRaw;
+
+  /// Engine coolant temperature in °C, decoded with [decoding] (EXPERIMENTAL, see
+  /// [CoolantDecoding]). Null when the car does not report it.
+  int? coolantTempC([CoolantDecoding decoding = CoolantDecoding.offset40]) {
+    final raw = _bigEndian(coolantTempRaw);
+    if (raw == null) return null;
+    // all bits set = "no value" on CAN
+    final allOnes = (1 << (8 * coolantTempRaw.take(4).length)) - 1;
+    if (raw == allOnes) return null;
+    return decoding.decode(raw);
+  }
 
   int? _autoSpeed() {
     for (final candidate in [_bigEndian(speedGaugeRaw), _bigEndian(speedRaw)]) {

@@ -179,9 +179,19 @@ await Carbus.initialize(mode: kReleaseMode ? CarbusMode.headUnit : CarbusMode.au
 | `cabinTempC`, `passengerTempC` | HVAC 10, 13 | 15 = LO, 31 = HI (`cabinTempLabel`) |
 | `outsideTempC` | HVAC 19 | not yet measured on a car |
 | `fanLevel`, `climateOn`, `recirculation` | HVAC 12, 18, 8 | |
+| `coolantTempRaw` / `coolantTempC()` | READONLY_INFO 100 | engine coolant, undocumented; see below |
 
 `null` means the read failed or the car does not report the item. How sure each mapping is
 lives in jconfig-carbus's `docs/carinfo-items.md`.
+
+#### Engine coolant temperature (experimental)
+
+`READONLY_INFO / 100` (`ID_WATER_TEMPERATURE`) is not documented. The head unit passes most
+CAN signals through unchanged, so `coolantTempC()` assumes the usual engine encoding, °C + 40.
+Other candidates are in `CoolantDecoding`. To check on the car: with the engine cold (parked
+for hours) the coolant is close to the outside temperature; after about 20 minutes with the
+combustion engine running it sits around 85–100 °C. On a hybrid driving in EV mode the
+engine may stay cold.
 
 #### Speed (experimental)
 

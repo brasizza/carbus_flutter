@@ -104,6 +104,9 @@ internal class CarbusSession private constructor(
             "speedRaw" to b.getItemValues(READONLY, ReadOnlyID.ID_CAR_SPEED).toList(),
             "speedGaugeRaw" to b.getItemValues(READONLY, ReadOnlyID.ID_SPEED_GAUGE_DISPLAY).toList(),
             "displaySpeedRaw" to b.getItemValues(NEW_ENERGY, EnergyFlowIds.ITEM_DISPLAY_SPEED).toList(),
+            // Engine coolant (ID_WATER_TEMPERATURE, undocumented): raw bytes, the Dart side decodes
+            // them (CoolantDecoding). Most likely the CAN value, °C + 40.
+            "coolantTempRaw" to b.getItemValues(READONLY, ReadOnlyID.ID_WATER_TEMPERATURE).toList(),
             "gearCode" to item(READONLY, TelemetryIds.ITEM_GEAR),
             "powerMode" to item(READONLY, TelemetryIds.ITEM_POWER_MODE),
             "handbrakeApplied" to item(READONLY, ReadOnlyID.ID_HANDBRAKE_STATE)?.let { it == 1 },
@@ -220,6 +223,7 @@ internal class CarbusSession private constructor(
             sendItemValues(READONLY, TelemetryIds.ITEM_FUEL_PERCENT, be16(450)) // 45.0 %, tenths
             sendItemValues(NEW_ENERGY, TelemetryIds.ITEM_ELECTRIC_RANGE_KM, be16(85))
             sendItemValues(READONLY, ReadOnlyCounters.ITEM_GRAND_TOTAL_KM, be32(12_345))
+            sendItemValue(READONLY, ReadOnlyID.ID_WATER_TEMPERATURE, 90 + 40) // warm engine, °C + 40
             seedAdas(present = true)
         }
 

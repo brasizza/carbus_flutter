@@ -52,6 +52,10 @@ abstract final class CarbusMock {
   static Future<void> setCabinTemp(int celsius) => Carbus.setMockItem(
       CarModules.hvac, HvacItems.driverTemp, celsius.clamp(15, 31) - 15);
 
+  /// Engine coolant, written as °C + 40 ([CoolantDecoding.offset40]).
+  static Future<void> setCoolantTemp(int celsius) => Carbus.setMockItem(
+      CarModules.readOnlyInfo, ReadOnlyItems.coolantTemp, (celsius + 40).clamp(0, 255));
+
   static Future<void> setOutsideTemp(int celsius) => Carbus.setMockItem(
       CarModules.hvac, HvacItems.outsideTemp, (celsius + 55) * 2);
 

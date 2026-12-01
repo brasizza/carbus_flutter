@@ -143,6 +143,29 @@ void main() {
     });
   });
 
+  group('coolant temperature', () {
+    CarTelemetry car(List<int> raw) => CarTelemetry(
+          timestamp: DateTime(2026),
+          mode: CarbusMode.headUnit,
+          connected: true,
+          coolantTempRaw: raw,
+        );
+
+    test('decodings', () {
+      expect(car([130]).coolantTempC(), 90);
+      expect(car([0, 130]).coolantTempC(CoolantDecoding.offset40), 90);
+      expect(car([90]).coolantTempC(CoolantDecoding.celsius), 90);
+      expect(car([184]).coolantTempC(CoolantDecoding.scaled075), 90);
+      expect(car([0x01, 0x22]).coolantTempC(CoolantDecoding.half55), 90); // 290 needs 2 bytes
+    });
+
+    test('no value', () {
+      expect(car([]).coolantTempC(), isNull);
+      expect(car([0xFF]).coolantTempC(), isNull);
+      expect(car([0]).coolantTempC(), isNull); // -40 °C: not a reading
+    });
+  });
+
   test('unknown codes decode to unknown', () {
     expect(Gear.fromCode(9), Gear.unknown);
     expect(Gear.fromCode(null), Gear.unknown);

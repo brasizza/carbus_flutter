@@ -45,6 +45,10 @@ abstract final class ReadOnlyItems {
 
   /// 1 = applied.
   static const handbrake = 75;
+
+  /// Engine coolant temperature (`ID_WATER_TEMPERATURE`). Undocumented: most likely
+  /// °C + 40; see [CoolantDecoding].
+  static const coolantTemp = 100;
 }
 
 /// Items of [CarModules.newEnergy] used by [CarTelemetry].
