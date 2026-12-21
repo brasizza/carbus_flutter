@@ -1,6 +1,6 @@
 name: carbus_flutter
 description: "Live telemetry (speed, gear, battery, range, climate) from the Desay SV head unit of Chery-group cars, with a mock for the emulator. Not affiliated with Desay SV or Chery."
-version: 0.2.0
+version: 0.2.1
 homepage: https://github.com/brasizza/carbus_flutter
 repository: https://github.com/brasizza/carbus_flutter
 

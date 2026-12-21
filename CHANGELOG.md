@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.2.1 - 2026-12-21
+- Just a small fix to increase pub points only
+
 ## 0.2.0 - 2026-11-30
 
 - **jconfig-carbus from JitPack**: the library is public, so the plugin takes it from JitPack

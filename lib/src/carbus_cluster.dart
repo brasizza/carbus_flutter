@@ -1,5 +1,3 @@
-import 'dart:ui' show Size;
-
 import 'package:flutter/services.dart';
 
 import 'carbus.dart';

@@ -131,8 +131,9 @@ class CarTelemetry {
 
   int? _autoSpeed() {
     for (final candidate in [_bigEndian(speedGaugeRaw), _bigEndian(speedRaw)]) {
-      if (candidate != null && candidate > 0 && candidate <= 260)
+      if (candidate != null && candidate > 0 && candidate <= 260) {
         return candidate;
+      }
     }
     return speedKmh;
   }
