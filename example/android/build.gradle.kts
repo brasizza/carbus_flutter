@@ -2,13 +2,10 @@ allprojects {
     repositories {
         google()
         mavenCentral()
-        // jconfig-carbus: ./gradlew publishToMavenLocal while the repository is private...
-        mavenLocal {
-            content { includeGroup("com.github.filpgame.jconfig-carbus") }
-        }
-        // ...or JitPack once it is public
+        // jconfig-carbus. The plugin adds this repository itself; an app that uses
+        // dependencyResolutionManagement with FAIL_ON_PROJECT_REPOS declares it there.
         maven("https://jitpack.io") {
-            content { includeGroupByRegex("com\\.github\\..*") }
+            content { includeGroup("com.github.filpgame.jconfig-carbus") }
         }
     }
 }

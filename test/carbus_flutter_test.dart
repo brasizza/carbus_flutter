@@ -61,6 +61,8 @@ void main() {
           ];
         case 'setMockItem':
           return null;
+        case 'clusterHide':
+          return {'closed': true, 'signalled': true};
       }
       return null;
     });
@@ -107,6 +109,13 @@ void main() {
     expect(cluster.id, 2);
     expect(cluster.logicalSize.width, 1920);
     expect(cluster.aspectRatio, closeTo(2.67, 0.01));
+  });
+
+  test('cluster hide keeps the handshake unless asked to reset it', () async {
+    expect(await CarbusCluster.hide(), isTrue);
+    expect(calls.last.arguments, {'resetHandshake': false});
+    await CarbusCluster.hide(resetHandshake: true);
+    expect(calls.last.arguments, {'resetHandshake': true});
   });
 
   test('CarbusMock.setGear sends the bus code', () async {
@@ -163,6 +172,30 @@ void main() {
       expect(car([]).coolantTempC(), isNull);
       expect(car([0xFF]).coolantTempC(), isNull);
       expect(car([0]).coolantTempC(), isNull); // -40 °C: not a reading
+    });
+  });
+
+  group('powertrain', () {
+    CarTelemetry car({int? evRange, int? soc}) => CarTelemetry.fromMap({
+          'mode': 'headUnit',
+          'connected': true,
+          'timestampMs': 0,
+          'electricRangeKm': evRange,
+          'batterySoc': soc,
+        });
+
+    test('an electric range means plug-in, and it sticks', () {
+      final guess = PowertrainGuess();
+      expect(guess.feed(car(evRange: 0)), Powertrain.combustion);
+      expect(guess.feed(car(evRange: 42)), Powertrain.plugIn);
+      expect(guess.feed(car(evRange: 0)), Powertrain.plugIn);
+      guess.reset();
+      expect(guess.current, Powertrain.combustion);
+    });
+
+    test('a SoC outside 0..100 is no value', () {
+      expect(car(soc: 255).batterySoc, isNull);
+      expect(car(soc: 62).batterySoc, 62);
     });
   });
 

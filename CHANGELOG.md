@@ -2,6 +2,27 @@
 
 ## 0.2.0 - 2026-11-30
 
+- **jconfig-carbus from JitPack**: the library is public, so the plugin takes it from JitPack
+  (default version 0.4.0) and no longer reads `~/.m2`. `carbus.mavenLocal=true` brings
+  Maven local back, ahead of every repository, to try a local build of jconfig-carbus. The
+  JitPack repository the plugin adds now serves only the jconfig-carbus group.
+- **Deploy script for any app**: `tool/deploy_headunit.sh` reads the package from the app's
+  `applicationId` (or `--package`), so it can be copied into any app; the README carries it
+  with step-by-step instructions. README in Portuguese (`README.pt-BR.md`).
+
+- **Cluster after the car turns off**: `CarbusCluster.hide(resetHandshake: true)` gives the
+  navigation area back and forgets the `ClusterNavigation` handshake, so the next `show` opens
+  it again (the cluster restarts with the car; the head unit only sleeps, so the app and its
+  "already announced" state survive). The cluster signals are now shared by every engine, so
+  `hide` from the cluster screen's own engine also sends `toCenter`.
+
+- **Powertrain**: `Powertrain` (combustion, hybrid, plug-in) and `PowertrainGuess`, which
+  takes a car with an electric range as a plug-in and anything else as combustion. A
+  combustion-only Omoda answers the `NEW_ENERGY` items too: energy-flow mode 1 ("charger
+  connected") when parked and SoC 255 at start.
+- `batterySoc` and `batteryHealth` outside 0..100 are now `null`.
+- `engineRunning` (`READONLY_INFO / 74`, unverified).
+
 - **Engine coolant temperature (experimental)**: `CarTelemetry.coolantTempRaw` carries the
   raw bytes of the undocumented `ID_WATER_TEMPERATURE` (`READONLY_INFO / 100`) and
   `coolantTempC([CoolantDecoding])` decodes them (default °C + 40). `CarbusMock.setCoolantTemp`.

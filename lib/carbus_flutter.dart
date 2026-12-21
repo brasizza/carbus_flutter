@@ -9,3 +9,4 @@ export 'src/carbus_cluster.dart';
 export 'src/carbus_mock.dart';
 export 'src/carbus_status.dart';
 export 'src/enums.dart';
+export 'src/powertrain.dart';

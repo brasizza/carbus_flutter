@@ -15,6 +15,7 @@ class CarTelemetry {
     this.gear = Gear.unknown,
     this.powerMode,
     this.handbrakeApplied,
+    this.engineRunning,
     this.fuelRangeKm,
     this.fuelPercent,
     this.odometerKm,
@@ -57,11 +58,13 @@ class CarTelemetry {
       gear: Gear.fromCode(_int(map['gearCode'])),
       powerMode: _int(map['powerMode']),
       handbrakeApplied: _bool(map['handbrakeApplied']),
+      engineRunning: _bool(map['engineRunning']),
       fuelRangeKm: _int(map['fuelRangeKm']),
       fuelPercent: _int(map['fuelPercent']),
       odometerKm: _double(map['odometerKm']),
-      batterySoc: _int(map['batterySoc']),
-      batteryHealth: _int(map['batteryHealth']),
+      // Outside 0..100 is "no value" (255 on a car without a traction battery).
+      batterySoc: _percent(map['batterySoc']),
+      batteryHealth: _percent(map['batteryHealth']),
       electricRangeKm: _int(map['electricRangeKm']),
       driveMode: DriveMode.fromCode(_int(map['driveMode'])),
       energyFlowMode: _int(map['energyFlowMode']),
@@ -151,6 +154,9 @@ class CarTelemetry {
   /// Raw `ID_CAR_POWER_MODE`; only 4 (on) is confirmed. See [isPowerOn].
   final int? powerMode;
   final bool? handbrakeApplied;
+
+  /// Combustion engine running (`READONLY_INFO / 74`, unverified on a car).
+  final bool? engineRunning;
   final int? fuelRangeKm;
   final int? fuelPercent;
   final double? odometerKm;
@@ -220,6 +226,11 @@ class CarTelemetry {
   }
 
   static int? _int(Object? value) => value is num ? value.toInt() : null;
+
+  static int? _percent(Object? value) {
+    final v = _int(value);
+    return v == null || v < 0 || v > 100 ? null : v;
+  }
 
   static List<int> _ints(Object? value) =>
       value is List ? [for (final v in value) if (v is num) v.toInt()] : const [];

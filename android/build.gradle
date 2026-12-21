@@ -1,9 +1,14 @@
 group = "br.com.brasizza.carbus_flutter"
 version = "0.1.0"
 
-// jconfig-carbus version. Override in the app's android/gradle.properties with
-// carbus.version=x.y.z when a new release comes out.
-def carbusVersion = rootProject.findProperty("carbus.version") ?: "0.2.0"
+// jconfig-carbus version, served by JitPack. Override in the app's android/gradle.properties
+// with carbus.version=x.y.z when a new release comes out.
+def carbusVersion = rootProject.findProperty("carbus.version") ?: "0.4.0"
+
+// carbus.mavenLocal=true: take jconfig-carbus from ~/.m2 first, to try a local build of it
+// (./gradlew publishToMavenLocal in jconfig-carbus). Off by default, so a stale local copy
+// never shadows the JitPack release of the same version.
+def carbusMavenLocal = (rootProject.findProperty("carbus.mavenLocal") ?: "false").toString().toBoolean()
 
 buildscript {
     ext.kotlin_version = "2.3.20"
@@ -22,14 +27,18 @@ rootProject.allprojects {
     repositories {
         google()
         mavenCentral()
-        // jconfig-carbus published with ./gradlew publishToMavenLocal (while the repository is private)
-        mavenLocal {
-            content { includeGroup("com.github.filpgame.jconfig-carbus") }
-        }
-        // ...or served by JitPack once it is public
+        // Only jconfig-carbus comes from JitPack: this block reaches every project of the app.
         maven {
             url = "https://jitpack.io"
-            content { includeGroupByRegex("com\\.github\\..*") }
+            content { includeGroup("com.github.filpgame.jconfig-carbus") }
+        }
+        if (carbusMavenLocal) {
+            // Ahead of every repository, the app's own included, so the local build wins.
+            def local = mavenLocal {
+                content { includeGroup("com.github.filpgame.jconfig-carbus") }
+            }
+            remove(local)
+            addFirst(local)
         }
     }
 }

@@ -1,5 +1,7 @@
 # carbus_flutter
 
+🇺🇸 **English** · [🇧🇷 Português](README.pt-BR.md)
+
 Flutter plugin that reads live data from the **Desay SV head unit** used in Chery-group cars
 (Jaecoo 7, Tiggo 7/8/9, Omoda 5/E5 and siblings): speed, gear, battery, range, drive mode,
 energy flow and climate, as a typed Dart stream. It ships with a **mock car** so you can build
@@ -33,24 +35,26 @@ the mock all come from that library.
 
 ## Setup
 
-### 1. Make jconfig-carbus available
+### 1. jconfig-carbus comes from JitPack
 
-The Android side depends on `com.github.filpgame.jconfig-carbus:carbus`.
+The Android side depends on `com.github.filpgame.jconfig-carbus:carbus`, which
+[JitPack](https://jitpack.io/#filpgame/jconfig-carbus) serves. There is nothing to install:
+the plugin adds JitPack to the build, restricted to that one group.
 
-**While the jconfig-carbus repository is private**, publish it to your local Maven repository
-(JDK 17+, the library uses AGP 9):
+If your app uses `dependencyResolutionManagement` with `FAIL_ON_PROJECT_REPOS`, the plugin
+cannot add it: declare it in `android/settings.gradle.kts` yourself.
 
-```bash
-git clone https://github.com/filpgame/jconfig-carbus
-cd jconfig-carbus
-./gradlew --no-parallel :vdbus-client:publishToMavenLocal :carbus:publishToMavenLocal
+```kotlin
+dependencyResolutionManagement {
+    repositories {
+        google()
+        mavenCentral()
+        maven("https://jitpack.io") {
+            content { includeGroup("com.github.filpgame.jconfig-carbus") }
+        }
+    }
+}
 ```
-
-**Once it is public**, JitPack serves it and there is nothing to do.
-
-The plugin adds both repositories (`mavenLocal()` restricted to that group, and JitPack) to the
-build. If your app uses `dependencyResolutionManagement` with `FAIL_ON_PROJECT_REPOS`, add them
-there yourself (see `example/android/build.gradle.kts`).
 
 #### The vendor client goes inside your APK
 
@@ -66,20 +70,23 @@ This plugin takes care of it:
 - at runtime the plugin checks for the vendor class: `CarbusStatus.vendorClientBundled` is false
   when it is missing, `auto` falls back to the mock and `headUnit` fails with
   `VENDOR_CLIENT_MISSING` instead of silently reading zeros;
-- `example/tool/deploy_headunit.sh` refuses to install an APK without it.
+- the deploy script ([Installing on the head unit](#installing-on-the-head-unit)) refuses to
+  install an APK without it.
 
-What you must do: publish **both** modules to Maven local (the command above), and do not
-replace the Maven dependency with a lone `carbus` AAR. To check an APK by hand:
+What you must do: keep the Maven dependency, and do not replace it with a lone `carbus` AAR
+(a file dependency does not bring `vdbus-client`). To check an APK by hand:
 
 ```bash
 unzip -p build/app/outputs/flutter-apk/app-release.apk 'classes*.dex' \
   | grep -a -c 'com/desaysv/ivi/extra/project/carinfo/proxy/CarInfoProxy'   # 0 = missing
 ```
 
-To use another jconfig-carbus version, set it in `android/gradle.properties`:
+The plugin uses jconfig-carbus **0.4.0**. To use another
+[release](https://github.com/filpgame/jconfig-carbus/releases), set it in your app's
+`android/gradle.properties`:
 
 ```properties
-carbus.version=0.2.0
+carbus.version=0.4.0
 ```
 
 ### 2. Add the plugin
@@ -87,8 +94,12 @@ carbus.version=0.2.0
 ```yaml
 dependencies:
   carbus_flutter:
-    path: ../carbus_flutter        # or a git dependency
+    git:
+      url: https://github.com/brasizza/carbus_flutter
+      ref: main        # or a tag
 ```
+
+To work on the plugin itself, use `path: ../carbus_flutter` instead.
 
 ### 3. Android configuration of the app
 
@@ -170,6 +181,7 @@ await Carbus.initialize(mode: kReleaseMode ? CarbusMode.headUnit : CarbusMode.au
 | `gear` | READONLY_INFO 26 | P and D confirmed on the car; R and N inferred |
 | `powerMode` / `isPowerOn` | READONLY_INFO 13 | only 4 (on) is confirmed |
 | `handbrakeApplied` | READONLY_INFO 75 | |
+| `engineRunning` | READONLY_INFO 74 | 1 = combustion engine running; unverified |
 | `fuelRangeKm`, `fuelPercent`, `odometerKm` | READONLY_INFO 72, 68, 71 | byte arrays decoded by jconfig-carbus |
 | `batterySoc`, `batteryHealth` | NEW_ENERGY 10, 25 | driver-facing SoC (not item 44) |
 | `electricRangeKm` | NEW_ENERGY 42 | |
@@ -183,6 +195,24 @@ await Carbus.initialize(mode: kReleaseMode ? CarbusMode.headUnit : CarbusMode.au
 
 `null` means the read failed or the car does not report the item. How sure each mapping is
 lives in jconfig-carbus's `docs/carinfo-items.md`.
+
+#### Powertrain
+
+A car without a traction battery still answers the `NEW_ENERGY` items, with values that mean
+nothing: a combustion-only Omoda reads energy-flow mode 1 ("charger connected") when parked
+and SoC 255 at start. The plugin cannot decode the powertrain from the head unit's
+configuration yet, so `PowertrainGuess` takes a car that reports an electric range as a
+plug-in and anything else as combustion; a hybrid without a plug cannot be told apart from
+here. Let the user correct it:
+
+```dart
+final guess = PowertrainGuess();
+final powertrain = userChoice ?? guess.feed(t); // Powertrain.combustion / hybrid / plugIn
+if (powertrain.hasTractionBattery) { /* SoC, regen, energy flow */ }
+if (powertrain.canPlugIn) { /* charging from the grid */ }
+```
+
+`batterySoc` and `batteryHealth` outside 0..100 are `null`.
 
 #### Engine coolant temperature (experimental)
 
@@ -254,17 +284,132 @@ if the display refuses the window you get `LAUNCH_DENIED`.
 
 ## Installing on the head unit
 
-The head unit's adbd closes any adb command line containing the word `install`, so
-`adb install`, `pm install` and Android Studio's **Run** button fail with `error: closed`.
-Push the APK and run the install from a script on the device instead. The example has it ready:
+The head unit's adbd closes any adb command line that contains the word `install`, so
+`adb install`, `pm install`, `flutter run` and Android Studio's **Run** button fail with
+`error: closed`. The way around it is to keep the word off the adb command line:
+
+1. `adb push` the APK to `/data/local/tmp`;
+2. push a one-line script that runs `pm install` on it (the word travels inside the file);
+3. run that script with `adb shell sh`.
+
+The script below does all of it. Save it in your app as `tool/deploy_headunit.sh`, next to
+`pubspec.yaml`, and make it executable (`chmod +x tool/deploy_headunit.sh`). It is the same
+file as [example/tool/deploy_headunit.sh](example/tool/deploy_headunit.sh), and it needs
+bash, `unzip` and `adb` on the PATH.
+
+<details>
+<summary><code>tool/deploy_headunit.sh</code></summary>
 
 ```bash
-cd example
-./tool/deploy_headunit.sh            # debug build
-./tool/deploy_headunit.sh --release
+#!/usr/bin/env bash
+# Builds the app and installs it on the head unit over adb.
+#
+# The head unit's adbd (desaysv_adber) closes any adb command line that contains
+# the word "install", so `adb install`, `pm install`, `flutter run` and Android
+# Studio's Run button all fail with "error: closed". This script pushes the APK
+# plus a tiny script and runs that script on the device instead.
+#
+# Keep it in the app's tool/ folder (next to pubspec.yaml) and run it from anywhere:
+#   ./tool/deploy_headunit.sh [--release] [-s SERIAL] [--package APPLICATION_ID]
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+
+MODE=debug
+ADB=(adb)
+PKG=""
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --release) MODE=release ;;
+    -s) ADB+=(-s "$2"); shift ;;
+    --package) PKG="$2"; shift ;;
+    *) echo "unknown argument: $1" >&2; exit 2 ;;
+  esac
+  shift
+done
+
+# The package to launch: applicationId in android/app/build.gradle(.kts), unless --package.
+if [[ -z "$PKG" ]]; then
+  for f in android/app/build.gradle.kts android/app/build.gradle; do
+    [[ -f "$f" ]] || continue
+    PKG=$(sed -n -E "s/^[[:space:]]*applicationId[[:space:]]*=?[[:space:]]*[\"']([^\"']+)[\"'].*/\1/p" "$f" | head -n 1) || true
+    break
+  done
+fi
+if [[ -z "$PKG" ]]; then
+  echo "ERROR: no applicationId found in android/app/build.gradle(.kts); pass --package." >&2
+  exit 2
+fi
+
+APK="build/app/outputs/flutter-apk/app-$MODE.apk"
+REMOTE_DIR="/data/local/tmp"
+
+echo "==> flutter build apk --$MODE ($PKG)"
+flutter build apk "--$MODE"
+
+# The head unit has no copy of the vendor client: it must be inside the APK, or every
+# read silently returns nothing (jconfig-carbus README, "The vendor client goes inside your APK").
+echo "==> checking that vdbus-client is inside the APK"
+count=$(unzip -p "$APK" 'classes*.dex' | grep -a -c 'com/desaysv/ivi/extra/project/carinfo/proxy/CarInfoProxy' || true)
+if [[ "${count:-0}" == 0 ]]; then
+  echo "ERROR: vdbus-client is missing from $APK." >&2
+  echo "       The plugin must depend on com.github.filpgame.jconfig-carbus:carbus with" >&2
+  echo "       'implementation' (it brings vdbus-client): no compileOnly, no lone carbus AAR." >&2
+  echo "       With carbus.mavenLocal=true, publish BOTH :vdbus-client and :carbus locally." >&2
+  exit 1
+fi
+echo "    ok ($count match)"
+
+echo "==> devices"
+"${ADB[@]}" devices
+
+# The file name must not contain the blocked word either.
+SETUP="$(mktemp)"
+printf 'pm %s -r -g %s/carbus_app.apk\n' "inst""all" "$REMOTE_DIR" > "$SETUP"
+
+echo "==> push"
+"${ADB[@]}" push "$APK" "$REMOTE_DIR/carbus_app.apk"
+"${ADB[@]}" push "$SETUP" "$REMOTE_DIR/carbus_setup.sh"
+rm -f "$SETUP"
+
+echo "==> setup on the head unit"
+"${ADB[@]}" shell sh "$REMOTE_DIR/carbus_setup.sh"
+
+echo "==> launch"
+"${ADB[@]}" shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null
+echo "done"
 ```
 
-Connect with a USB-A data cable and accept USB debugging on the head unit first (`adb devices`).
+</details>
+
+Connect the head unit with a USB-A data cable, accept USB debugging on its screen, and check
+that adb sees it:
+
+```bash
+adb devices      # the head unit must be listed as "device", not "unauthorized"
+```
+
+Then, from the app's folder:
+
+```bash
+./tool/deploy_headunit.sh                  # debug build
+./tool/deploy_headunit.sh --release        # release build
+./tool/deploy_headunit.sh -s SERIAL        # pick the head unit when several devices are connected
+./tool/deploy_headunit.sh --package ID     # when applicationId is not written in build.gradle(.kts)
+```
+
+In order, it:
+
+1. runs `flutter build apk`;
+2. checks that `vdbus-client` is inside the APK, and stops if it is not;
+3. pushes the APK and the install script to `/data/local/tmp`;
+4. installs with `pm install -r -g` (`-r` keeps the app's data, `-g` grants its runtime
+   permissions);
+5. opens the app.
+
+The package name comes from `applicationId` in `android/app/build.gradle.kts` (or
+`build.gradle`). Flavors are not handled: adapt `APK` and pass `--package`. Dart's `print`
+output shows up in `adb logcat -s flutter`.
 
 ## Safety
 
@@ -284,6 +429,29 @@ Dart (Carbus) ──MethodChannel / EventChannel──> CarbusFlutterPlugin (Kot
 The vendor proxy is initialised on the main thread; every read runs on one background thread
 and results return on the main thread. The CAR_INFO proxy has no subscribe, so telemetry is
 polled (default 500 ms, minimum 100 ms).
+
+## Developing against a local jconfig-carbus
+
+To try a change in jconfig-carbus before it is released, publish it to `~/.m2` under a
+version JitPack does not have (JDK 21, the library's build needs it):
+
+```bash
+cd jconfig-carbus
+./gradlew --no-parallel -PVERSION_NAME=0.5.0-local \
+  :vdbus-client:publishToMavenLocal :carbus:publishToMavenLocal
+```
+
+then point the app at it in `android/gradle.properties` (the example's is
+`example/android/gradle.properties`):
+
+```properties
+carbus.version=0.5.0-local
+carbus.mavenLocal=true
+```
+
+`carbus.mavenLocal` puts `~/.m2` ahead of every repository, for the jconfig-carbus group only.
+It is off by default, so a forgotten local copy never shadows a JitPack release. Turn it off
+again, and go back to a released version, before you commit.
 
 ## License
 

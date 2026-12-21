@@ -120,8 +120,15 @@ abstract final class CarbusCluster {
 
   /// Closes the cluster screen and gives the navigation area back to the car.
   /// Returns whether a cluster screen was open.
-  static Future<bool> hide() async {
-    final map = await _methods.invokeMapMethod<Object?, Object?>('clusterHide');
+  ///
+  /// Pass [resetHandshake] when the car turns off (or the head unit wakes from
+  /// sleep): the cluster restarts with the car and forgets that an app asked for
+  /// its navigation area, so the next [show] must open the handshake again
+  /// instead of only moving the area.
+  static Future<bool> hide({bool resetHandshake = false}) async {
+    final map = await _methods.invokeMapMethod<Object?, Object?>('clusterHide', {
+      'resetHandshake': resetHandshake,
+    });
     return map?['closed'] == true;
   }
 }

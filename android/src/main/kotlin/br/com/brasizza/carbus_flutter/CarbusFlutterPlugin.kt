@@ -125,7 +125,7 @@ class CarbusFlutterPlugin :
             }
             "clusterDisplays" -> result.success(cluster?.displays() ?: emptyList<Any>())
             "clusterShow" -> withSession(result) { s -> clusterShow(call, result, s) }
-            "clusterHide" -> clusterHide(result)
+            "clusterHide" -> clusterHide(call.argument<Boolean>("resetHandshake") ?: false, result)
             "resetMock" -> withSession(result) { s ->
                 if (!s.isMock) {
                     notMock(result)
@@ -305,10 +305,10 @@ class CarbusFlutterPlugin :
         }
     }
 
-    private fun clusterHide(result: MethodChannel.Result) {
+    private fun clusterHide(resetHandshake: Boolean, result: MethodChannel.Result) {
         val controller = cluster ?: return result.error("DETACHED", "Plugin detached.", null)
         val closed = controller.finishClusterActivity()
-        val signalled = controller.signalToCenter()
+        val signalled = controller.signalToCenter(resetHandshake)
         result.success(mapOf("closed" to closed, "signalled" to signalled))
     }
 

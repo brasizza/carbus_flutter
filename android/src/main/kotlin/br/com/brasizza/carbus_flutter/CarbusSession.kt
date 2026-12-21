@@ -110,6 +110,8 @@ internal class CarbusSession private constructor(
             "gearCode" to item(READONLY, TelemetryIds.ITEM_GEAR),
             "powerMode" to item(READONLY, TelemetryIds.ITEM_POWER_MODE),
             "handbrakeApplied" to item(READONLY, ReadOnlyID.ID_HANDBRAKE_STATE)?.let { it == 1 },
+            // 1 = combustion engine running (unverified on a car).
+            "engineRunning" to item(READONLY, ReadOnlyID.ID_ENGINE_STATE)?.let { it == 1 },
             "fuelRangeKm" to RangeCodec.fuelRangeKm(b.getItemValues(READONLY, TelemetryIds.ITEM_RANGE_KM)),
             "fuelPercent" to RangeCodec.fuelPercent(
                 b.getItemValues(READONLY, TelemetryIds.ITEM_FUEL_PERCENT),

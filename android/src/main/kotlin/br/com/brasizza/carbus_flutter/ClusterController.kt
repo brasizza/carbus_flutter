@@ -29,8 +29,6 @@ import java.lang.ref.WeakReference
  */
 internal class ClusterController(private val context: Context, private val main: Handler) {
 
-    private var navigation: ClusterNavigation? = null
-
     fun displays(): List<Map<String, Any?>> = displayManager().displays.map { display ->
         val metrics = DisplayMetrics()
         @Suppress("DEPRECATION")
@@ -75,8 +73,19 @@ internal class ClusterController(private val context: Context, private val main:
         })
     }
 
-    /** Gives the navigation area back to the centre display. False when never signalled. */
-    fun signalToCenter(): Boolean = navigation?.toCenter() ?: false
+    /**
+     * Gives the navigation area back to the centre display. False when never signalled.
+     *
+     * [resetHandshake]: also forget the [ClusterNavigation], so the next [signalToCluster] sends
+     * its one-off opening signals again. Needed when the car turns off: the cluster restarts with
+     * the car and forgets the handshake, while this process (and the old instance, which thinks
+     * it already announced itself) survives the head unit's sleep.
+     */
+    fun signalToCenter(resetHandshake: Boolean = false): Boolean {
+        val sent = navigation?.toCenter() ?: false
+        if (resetHandshake) navigation = null
+        return sent
+    }
 
     /**
      * Starts [activityClass] (a class of this app, declared in its manifest) on [displayId],
@@ -114,6 +123,14 @@ internal class ClusterController(private val context: Context, private val main:
         const val DART_ENTRYPOINT_ARGS = "dart_entrypoint_args"
 
         private val CLUSTER_NAMES = listOf("cluster", "meter", "instrument", "ic_", "dashboard")
+
+        /**
+         * The cluster signals. Static, like [clusterActivity]: show runs on the control screen's
+         * engine, but hide may come from the cluster's own engine (it sees the car turn off), and
+         * both must reach the instance that did the handshake. Main thread only.
+         */
+        @Volatile
+        private var navigation: ClusterNavigation? = null
 
         /**
          * The activity the plugin saw attach on a non-default display. Static because the
