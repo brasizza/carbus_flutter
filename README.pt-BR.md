@@ -92,15 +92,13 @@ carbus.version=0.4.0
 
 ### 2. Adicione o plugin
 
-```yaml
-dependencies:
-  carbus_flutter:
-    git:
-      url: https://github.com/brasizza/carbus_flutter
-      ref: main        # ou uma tag
+```bash
+flutter pub add carbus_flutter
 ```
 
-Para trabalhar no próprio plugin, use `path: ../carbus_flutter`.
+Para testar o código ainda não publicado, dependa do repositório
+(`git: https://github.com/brasizza/carbus_flutter`); para trabalhar no próprio plugin, use
+`path: ../carbus_flutter`.
 
 ### 3. Configuração Android do app
 
