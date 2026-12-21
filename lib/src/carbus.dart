@@ -118,8 +118,10 @@ abstract final class Carbus {
   /// Raw read of an item that answers with a byte array (ranges, counters).
   static Future<List<int>> readItems(int module, int id) async {
     await _ensureInitialized();
-    final values = await _methods
-        .invokeListMethod<int>('readItems', {'module': module, 'id': id});
+    final values = await _methods.invokeListMethod<int>('readItems', {
+      'module': module,
+      'id': id,
+    });
     return values ?? const [];
   }
 
@@ -127,19 +129,21 @@ abstract final class Carbus {
   /// [PlatformException] with code `NOT_MOCK` on the real head unit.
   static Future<void> setMockItem(int module, int id, int value) async {
     await _ensureInitialized();
-    await _methods.invokeMethod<void>(
-      'setMockItem',
-      {'module': module, 'id': id, 'value': value},
-    );
+    await _methods.invokeMethod<void>('setMockItem', {
+      'module': module,
+      'id': id,
+      'value': value,
+    });
   }
 
   /// Mock only: sets an array item (ranges, counters).
   static Future<void> setMockItems(int module, int id, List<int> values) async {
     await _ensureInitialized();
-    await _methods.invokeMethod<void>(
-      'setMockItems',
-      {'module': module, 'id': id, 'values': values},
-    );
+    await _methods.invokeMethod<void>('setMockItems', {
+      'module': module,
+      'id': id,
+      'values': values,
+    });
   }
 
   /// Mock only: a car with ([present]) or without the ADAS package.

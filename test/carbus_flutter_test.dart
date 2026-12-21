@@ -12,60 +12,76 @@ void main() {
     calls.clear();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, (call) async {
-      calls.add(call);
-      switch (call.method) {
-        case 'initialize':
-          return {
-            'initialized': true,
-            'mode': 'mock',
-            'connected': true,
-            'fellBackToMock': false,
-            'emulator': true,
-          };
-        case 'read':
-          return {
-            'mode': 'mock',
-            'connected': true,
-            'timestampMs': 1764522000000,
-            'speedKmh': 42,
-            'gearCode': 4,
-            'powerMode': 4,
-            'handbrakeApplied': false,
-            'fuelRangeKm': 450,
-            'fuelPercent': 45,
-            'odometerKm': 12345.0,
-            'batterySoc': 80,
-            'batteryHealth': 100,
-            'electricRangeKm': 85,
-            'driveMode': 0,
-            'energyFlowMode': 2,
-            'regenLevel': 'MEDIUM',
-            'cabinTempC': 15,
-            'passengerTempC': 22,
-            'outsideTempC': 25,
-            'fanLevel': 3,
-            'climateOn': true,
-            'recirculation': null,
-            'adasDetected': true,
-            'aebOn': true,
-            'fcwLevel': 'STANDARD',
-            'laneDepartureWarningOn': false,
-            'emergencyLaneKeepingOn': true,
-            'laneDeparturePreventionOn': null,
-            'autoHoldOn': false,
-          };
-        case 'clusterDisplays':
-          return [
-            {'id': 0, 'name': 'Built-in', 'width': 1440, 'height': 1920, 'densityDpi': 240, 'isDefault': true, 'likelyCluster': false},
-            {'id': 2, 'name': 'Cluster', 'width': 1920, 'height': 720, 'densityDpi': 160, 'isDefault': false, 'likelyCluster': true},
-          ];
-        case 'setMockItem':
+          calls.add(call);
+          switch (call.method) {
+            case 'initialize':
+              return {
+                'initialized': true,
+                'mode': 'mock',
+                'connected': true,
+                'fellBackToMock': false,
+                'emulator': true,
+              };
+            case 'read':
+              return {
+                'mode': 'mock',
+                'connected': true,
+                'timestampMs': 1764522000000,
+                'speedKmh': 42,
+                'gearCode': 4,
+                'powerMode': 4,
+                'handbrakeApplied': false,
+                'fuelRangeKm': 450,
+                'fuelPercent': 45,
+                'odometerKm': 12345.0,
+                'batterySoc': 80,
+                'batteryHealth': 100,
+                'electricRangeKm': 85,
+                'driveMode': 0,
+                'energyFlowMode': 2,
+                'regenLevel': 'MEDIUM',
+                'cabinTempC': 15,
+                'passengerTempC': 22,
+                'outsideTempC': 25,
+                'fanLevel': 3,
+                'climateOn': true,
+                'recirculation': null,
+                'adasDetected': true,
+                'aebOn': true,
+                'fcwLevel': 'STANDARD',
+                'laneDepartureWarningOn': false,
+                'emergencyLaneKeepingOn': true,
+                'laneDeparturePreventionOn': null,
+                'autoHoldOn': false,
+              };
+            case 'clusterDisplays':
+              return [
+                {
+                  'id': 0,
+                  'name': 'Built-in',
+                  'width': 1440,
+                  'height': 1920,
+                  'densityDpi': 240,
+                  'isDefault': true,
+                  'likelyCluster': false,
+                },
+                {
+                  'id': 2,
+                  'name': 'Cluster',
+                  'width': 1920,
+                  'height': 720,
+                  'densityDpi': 160,
+                  'isDefault': false,
+                  'likelyCluster': true,
+                },
+              ];
+            case 'setMockItem':
+              return null;
+            case 'clusterHide':
+              return {'closed': true, 'signalled': true};
+          }
           return null;
-        case 'clusterHide':
-          return {'closed': true, 'signalled': true};
-      }
-      return null;
-    });
+        });
   });
 
   tearDown(() {
@@ -129,43 +145,62 @@ void main() {
   });
 
   group('speed decoding', () {
-    CarTelemetry car({List<int> raw = const [], List<int> gauge = const [], int? single}) => CarTelemetry(
-          timestamp: DateTime(2026),
-          mode: CarbusMode.headUnit,
-          connected: true,
-          speedKmh: single,
-          speedRaw: raw,
-          speedGaugeRaw: gauge,
-        );
+    CarTelemetry car({
+      List<int> raw = const [],
+      List<int> gauge = const [],
+      int? single,
+    }) => CarTelemetry(
+      timestamp: DateTime(2026),
+      mode: CarbusMode.headUnit,
+      connected: true,
+      speedKmh: single,
+      speedRaw: raw,
+      speedGaugeRaw: gauge,
+    );
 
     test('two bytes big-endian', () {
       final t = car(raw: [0, 62], single: 0);
       expect(t.speedFrom(SpeedSource.carSpeed), 0);
       expect(t.speedFrom(SpeedSource.carSpeed16), 62);
-      expect(car(raw: [0x02, 0x58]).speedFrom(SpeedSource.carSpeed16Tenths), 60);
+      expect(
+        car(raw: [0x02, 0x58]).speedFrom(SpeedSource.carSpeed16Tenths),
+        60,
+      );
     });
 
-    test('auto prefers the gauge, skips implausible values, falls back to the single read', () {
-      expect(car(gauge: [0, 80], raw: [0, 79]).speedFrom(SpeedSource.auto), 80);
-      expect(car(gauge: [0x02, 0x58], raw: [0, 60]).speedFrom(SpeedSource.auto), 60);
-      expect(car(single: 12).speedFrom(SpeedSource.auto), 12);
-    });
+    test(
+      'auto prefers the gauge, skips implausible values, falls back to the single read',
+      () {
+        expect(
+          car(gauge: [0, 80], raw: [0, 79]).speedFrom(SpeedSource.auto),
+          80,
+        );
+        expect(
+          car(gauge: [0x02, 0x58], raw: [0, 60]).speedFrom(SpeedSource.auto),
+          60,
+        );
+        expect(car(single: 12).speedFrom(SpeedSource.auto), 12);
+      },
+    );
   });
 
   group('coolant temperature', () {
     CarTelemetry car(List<int> raw) => CarTelemetry(
-          timestamp: DateTime(2026),
-          mode: CarbusMode.headUnit,
-          connected: true,
-          coolantTempRaw: raw,
-        );
+      timestamp: DateTime(2026),
+      mode: CarbusMode.headUnit,
+      connected: true,
+      coolantTempRaw: raw,
+    );
 
     test('decodings', () {
       expect(car([130]).coolantTempC(), 90);
       expect(car([0, 130]).coolantTempC(CoolantDecoding.offset40), 90);
       expect(car([90]).coolantTempC(CoolantDecoding.celsius), 90);
       expect(car([184]).coolantTempC(CoolantDecoding.scaled075), 90);
-      expect(car([0x01, 0x22]).coolantTempC(CoolantDecoding.half55), 90); // 290 needs 2 bytes
+      expect(
+        car([0x01, 0x22]).coolantTempC(CoolantDecoding.half55),
+        90,
+      ); // 290 needs 2 bytes
     });
 
     test('no value', () {
@@ -177,12 +212,12 @@ void main() {
 
   group('powertrain', () {
     CarTelemetry car({int? evRange, int? soc}) => CarTelemetry.fromMap({
-          'mode': 'headUnit',
-          'connected': true,
-          'timestampMs': 0,
-          'electricRangeKm': evRange,
-          'batterySoc': soc,
-        });
+      'mode': 'headUnit',
+      'connected': true,
+      'timestampMs': 0,
+      'electricRangeKm': evRange,
+      'batterySoc': soc,
+    });
 
     test('an electric range means plug-in, and it sticks', () {
       final guess = PowertrainGuess();

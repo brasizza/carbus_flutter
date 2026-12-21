@@ -12,13 +12,13 @@ class CarbusStatus {
   });
 
   factory CarbusStatus.fromMap(Map<Object?, Object?> map) => CarbusStatus(
-        initialized: map['initialized'] == true,
-        mode: _mode(map['mode']),
-        connected: map['connected'] == true,
-        fellBackToMock: map['fellBackToMock'] == true,
-        emulator: map['emulator'] == true,
-        vendorClientBundled: map['vendorClientBundled'] != false,
-      );
+    initialized: map['initialized'] == true,
+    mode: _mode(map['mode']),
+    connected: map['connected'] == true,
+    fellBackToMock: map['fellBackToMock'] == true,
+    emulator: map['emulator'] == true,
+    vendorClientBundled: map['vendorClientBundled'] != false,
+  );
 
   static const notInitialized = CarbusStatus(
     initialized: false,
@@ -59,7 +59,8 @@ class CarbusStatus {
   }
 
   @override
-  String toString() => 'CarbusStatus(mode: ${mode?.name}, connected: $connected, '
+  String toString() =>
+      'CarbusStatus(mode: ${mode?.name}, connected: $connected, '
       'fellBackToMock: $fellBackToMock, emulator: $emulator, '
       'vendorClientBundled: $vendorClientBundled)';
 }

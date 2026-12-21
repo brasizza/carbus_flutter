@@ -18,14 +18,14 @@ class CarDisplay {
   });
 
   factory CarDisplay.fromMap(Map<Object?, Object?> map) => CarDisplay(
-        id: (map['id'] as num?)?.toInt() ?? -1,
-        name: map['name'] as String? ?? '',
-        width: (map['width'] as num?)?.toInt() ?? 0,
-        height: (map['height'] as num?)?.toInt() ?? 0,
-        densityDpi: (map['densityDpi'] as num?)?.toInt() ?? 160,
-        isDefault: map['isDefault'] == true,
-        likelyCluster: map['likelyCluster'] == true,
-      );
+    id: (map['id'] as num?)?.toInt() ?? -1,
+    name: map['name'] as String? ?? '',
+    width: (map['width'] as num?)?.toInt() ?? 0,
+    height: (map['height'] as num?)?.toInt() ?? 0,
+    densityDpi: (map['densityDpi'] as num?)?.toInt() ?? 160,
+    isDefault: map['isDefault'] == true,
+    likelyCluster: map['likelyCluster'] == true,
+  );
 
   final int id;
   final String name;
@@ -42,14 +42,20 @@ class CarDisplay {
   double get aspectRatio => height == 0 ? 1 : width / height;
 
   /// Size in logical pixels (dp), what a Flutter layout sees on that display.
-  Size get logicalSize => Size(width * 160 / densityDpi, height * 160 / densityDpi);
+  Size get logicalSize =>
+      Size(width * 160 / densityDpi, height * 160 / densityDpi);
 
   @override
-  String toString() => 'CarDisplay($id "$name" ${width}x$height @${densityDpi}dpi)';
+  String toString() =>
+      'CarDisplay($id "$name" ${width}x$height @${densityDpi}dpi)';
 }
 
 class ClusterShowResult {
-  const ClusterShowResult({required this.displayId, required this.displayName, required this.signalled});
+  const ClusterShowResult({
+    required this.displayId,
+    required this.displayName,
+    required this.signalled,
+  });
 
   final int displayId;
   final String displayName;
@@ -87,8 +93,12 @@ abstract final class CarbusCluster {
 
   /// Every display, the default one included.
   static Future<List<CarDisplay>> displays() async {
-    final list = await _methods.invokeListMethod<Object?>('clusterDisplays') ?? const [];
-    return [for (final item in list) CarDisplay.fromMap(item as Map<Object?, Object?>)];
+    final list =
+        await _methods.invokeListMethod<Object?>('clusterDisplays') ?? const [];
+    return [
+      for (final item in list)
+        CarDisplay.fromMap(item as Map<Object?, Object?>),
+    ];
   }
 
   /// Starts [activity] (fully qualified class name) on the cluster.
@@ -106,11 +116,10 @@ abstract final class CarbusCluster {
     List<String> args = const [],
   }) async {
     await Carbus.ensureInitialized();
-    final map = await _methods.invokeMapMethod<Object?, Object?>('clusterShow', {
-      'activity': activity,
-      'displayId': ?displayId,
-      'args': args,
-    });
+    final map = await _methods.invokeMapMethod<Object?, Object?>(
+      'clusterShow',
+      {'activity': activity, 'displayId': ?displayId, 'args': args},
+    );
     return ClusterShowResult(
       displayId: (map?['displayId'] as num?)?.toInt() ?? -1,
       displayName: map?['displayName'] as String? ?? '',
@@ -126,9 +135,10 @@ abstract final class CarbusCluster {
   /// its navigation area, so the next [show] must open the handshake again
   /// instead of only moving the area.
   static Future<bool> hide({bool resetHandshake = false}) async {
-    final map = await _methods.invokeMapMethod<Object?, Object?>('clusterHide', {
-      'resetHandshake': resetHandshake,
-    });
+    final map = await _methods.invokeMapMethod<Object?, Object?>(
+      'clusterHide',
+      {'resetHandshake': resetHandshake},
+    );
     return map?['closed'] == true;
   }
 }

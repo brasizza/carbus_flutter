@@ -105,15 +105,15 @@ class CarTelemetry {
   /// Speed decoded from [source]; see [SpeedSource]. Falls back to [speedKmh]
   /// when the source has no data (the mock, for example).
   int? speedFrom(SpeedSource source) => switch (source) {
-        SpeedSource.auto => _autoSpeed(),
-        SpeedSource.carSpeed => _first(speedRaw) ?? speedKmh,
-        SpeedSource.carSpeed16 => _bigEndian(speedRaw) ?? speedKmh,
-        SpeedSource.carSpeed16Tenths => _tenths(_bigEndian(speedRaw)) ?? speedKmh,
-        SpeedSource.gauge => _first(speedGaugeRaw) ?? speedKmh,
-        SpeedSource.gauge16 => _bigEndian(speedGaugeRaw) ?? speedKmh,
-        SpeedSource.gauge16Tenths => _tenths(_bigEndian(speedGaugeRaw)) ?? speedKmh,
-        SpeedSource.display => _first(displaySpeedRaw) ?? speedKmh,
-      };
+    SpeedSource.auto => _autoSpeed(),
+    SpeedSource.carSpeed => _first(speedRaw) ?? speedKmh,
+    SpeedSource.carSpeed16 => _bigEndian(speedRaw) ?? speedKmh,
+    SpeedSource.carSpeed16Tenths => _tenths(_bigEndian(speedRaw)) ?? speedKmh,
+    SpeedSource.gauge => _first(speedGaugeRaw) ?? speedKmh,
+    SpeedSource.gauge16 => _bigEndian(speedGaugeRaw) ?? speedKmh,
+    SpeedSource.gauge16Tenths => _tenths(_bigEndian(speedGaugeRaw)) ?? speedKmh,
+    SpeedSource.display => _first(displaySpeedRaw) ?? speedKmh,
+  };
 
   /// Raw VALUE array of the engine coolant temperature (`READONLY_INFO / 100`).
   final List<int> coolantTempRaw;
@@ -131,7 +131,8 @@ class CarTelemetry {
 
   int? _autoSpeed() {
     for (final candidate in [_bigEndian(speedGaugeRaw), _bigEndian(speedRaw)]) {
-      if (candidate != null && candidate > 0 && candidate <= 260) return candidate;
+      if (candidate != null && candidate > 0 && candidate <= 260)
+        return candidate;
     }
     return speedKmh;
   }
@@ -148,7 +149,8 @@ class CarTelemetry {
     return result;
   }
 
-  static int? _tenths(int? value) => value == null ? null : (value / 10).round();
+  static int? _tenths(int? value) =>
+      value == null ? null : (value / 10).round();
   final Gear gear;
 
   /// Raw `ID_CAR_POWER_MODE`; only 4 (on) is confirmed. See [isPowerOn].
@@ -232,14 +234,20 @@ class CarTelemetry {
     return v == null || v < 0 || v > 100 ? null : v;
   }
 
-  static List<int> _ints(Object? value) =>
-      value is List ? [for (final v in value) if (v is num) v.toInt()] : const [];
+  static List<int> _ints(Object? value) => value is List
+      ? [
+          for (final v in value)
+            if (v is num) v.toInt(),
+        ]
+      : const [];
 
-  static double? _double(Object? value) => value is num ? value.toDouble() : null;
+  static double? _double(Object? value) =>
+      value is num ? value.toDouble() : null;
 
   static bool? _bool(Object? value) => value is bool ? value : null;
 
   @override
-  String toString() => 'CarTelemetry(${mode.name}, speed: $speedKmh, gear: ${gear.label}, '
+  String toString() =>
+      'CarTelemetry(${mode.name}, speed: $speedKmh, gear: ${gear.label}, '
       'soc: $batterySoc, range: $totalRangeKm, cabin: $cabinTempLabel, outside: $outsideTempC)';
 }

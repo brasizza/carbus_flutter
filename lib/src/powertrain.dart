@@ -46,7 +46,8 @@ class PowertrainGuess {
     return current;
   }
 
-  Powertrain get current => _sawElectricRange ? Powertrain.plugIn : Powertrain.combustion;
+  Powertrain get current =>
+      _sawElectricRange ? Powertrain.plugIn : Powertrain.combustion;
 
   void reset() => _sawElectricRange = false;
 }

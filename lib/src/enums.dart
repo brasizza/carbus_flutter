@@ -32,9 +32,9 @@ enum Gear {
   bool get isStationary => this == p || this == n;
 
   static Gear fromCode(int? code) => Gear.values.firstWhere(
-        (gear) => gear.code != null && gear.code == code,
-        orElse: () => Gear.unknown,
-      );
+    (gear) => gear.code != null && gear.code == code,
+    orElse: () => Gear.unknown,
+  );
 }
 
 /// Drive mode (`NEW_ENERGY / 4`). Eco is confirmed on the car.
@@ -50,9 +50,9 @@ enum DriveMode {
   final String label;
 
   static DriveMode fromCode(int? code) => DriveMode.values.firstWhere(
-        (mode) => mode.code != null && mode.code == code,
-        orElse: () => DriveMode.unknown,
-      );
+    (mode) => mode.code != null && mode.code == code,
+    orElse: () => DriveMode.unknown,
+  );
 }
 
 /// Regeneration level (`NEW_ENERGY / 37`).
@@ -106,7 +106,10 @@ enum FcwLevel {
 /// with the ranges). Compare the candidates with the car's own speed (a passenger,
 /// car moving slowly) and keep the one that matches.
 enum SpeedSource {
-  auto('Automático', 'mostrador (119) ou velocidade (0), 2 bytes, o primeiro valor plausível'),
+  auto(
+    'Automático',
+    'mostrador (119) ou velocidade (0), 2 bytes, o primeiro valor plausível',
+  ),
   carSpeed('Item 0 · 1 byte', 'leitura simples (a de antes)'),
   carSpeed16('Item 0 · 2 bytes', 'big-endian, km/h'),
   carSpeed16Tenths('Item 0 · 2 bytes ÷ 10', 'big-endian, décimos de km/h'),
@@ -120,8 +123,10 @@ enum SpeedSource {
   final String label;
   final String detail;
 
-  static SpeedSource fromName(String? name) =>
-      SpeedSource.values.firstWhere((s) => s.name == name, orElse: () => SpeedSource.auto);
+  static SpeedSource fromName(String? name) => SpeedSource.values.firstWhere(
+    (s) => s.name == name,
+    orElse: () => SpeedSource.auto,
+  );
 }
 
 /// How to turn the raw engine coolant value (`READONLY_INFO / 100`,
@@ -155,5 +160,8 @@ enum CoolantDecoding {
   }
 
   static CoolantDecoding fromName(String? name) =>
-      CoolantDecoding.values.firstWhere((d) => d.name == name, orElse: () => CoolantDecoding.offset40);
+      CoolantDecoding.values.firstWhere(
+        (d) => d.name == name,
+        orElse: () => CoolantDecoding.offset40,
+      );
 }
